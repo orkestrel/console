@@ -36,11 +36,11 @@ import { describe, expect, it } from 'vitest'
 // inline helper every edge case routes through.
 
 describe('ansiToConsole', () => {
-	it('a plain (no-ANSI) string yields { format: text, styles: [] }', () => {
+	it('yields { format: text, styles: [] } for a plain (no-ANSI) string', () => {
 		expect(ansiToConsole('plain text')).toEqual({ format: 'plain text', styles: [] })
 	})
 
-	it('the empty string yields { format: "", styles: [] }', () => {
+	it('yields { format: "", styles: [] } for the empty string', () => {
 		expect(ansiToConsole('')).toEqual({ format: '', styles: [] })
 	})
 
@@ -92,7 +92,7 @@ describe('ansiToConsole', () => {
 		expect(styles).toEqual([`color:${COLOR_HEX.red}`])
 	})
 
-	it('a later color of the same channel replaces the earlier one within a run', () => {
+	it('replaces the earlier color of the same channel within a run', () => {
 		// red (31) then blue (34) before any text → blue wins; one run.
 		const { format, styles } = ansiToConsole('\x1b[31m\x1b[34mtext\x1b[0m')
 		expect(format).toBe('%ctext')
@@ -149,7 +149,7 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(styles).toEqual([`font-weight:bold;text-decoration:underline;color:${COLOR_HEX.red}`])
 	})
 
-	it('a TRAILING SGR with no text after it emits no extra %c', () => {
+	it('emits no extra %c for a trailing SGR with no text after it', () => {
 		// 'done' then a dangling reset (nothing follows) — the trailing run is empty, so dropped.
 		const {
 			output: { format, styles },
@@ -160,7 +160,7 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(styles).toEqual([`color:${COLOR_HEX.green}`])
 	})
 
-	it('a leading SGR before any text never emits a phantom empty %c', () => {
+	it('never emits a phantom empty %c for a leading SGR before any text', () => {
 		const {
 			output: { format, styles },
 			directives,
@@ -170,14 +170,14 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(styles).toEqual([`color:${COLOR_HEX.yellow}`])
 	})
 
-	it('a string that is ONLY SGR sequences (no text at all) yields zero %c and no styles', () => {
+	it('yields zero %c and no styles for a string containing only SGR sequences', () => {
 		const { output: result, directives } = expectAligned(`${CSI}31m${CSI}1m${RESET}${CSI}4m`)
 		expect(directives).toBe(result.styles.length)
 		expect(result.format).toBe('')
 		expect(result.styles).toEqual([])
 	})
 
-	it('an UNKNOWN SGR code is ignored but the run still aligns (empty CSS run)', () => {
+	it('ignores an unknown SGR code while keeping the run aligned (empty CSS run)', () => {
 		// 99 maps to no color/attribute → ignored; the run still emits a %c with empty CSS.
 		const {
 			output: { format, styles },
@@ -188,14 +188,14 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(styles).toEqual([''])
 	})
 
-	it('an unterminated escape (ESC[ with no final) is left as literal text, no %c', () => {
+	it('leaves an unterminated escape (ESC[ with no final) as literal text, no %c', () => {
 		const { output: result, directives } = expectAligned(`${ESC}[`)
 		expect(directives).toBe(result.styles.length)
 		expect(result.format).toBe(`${ESC}[`)
 		expect(result.styles).toEqual([])
 	})
 
-	it('a non-SGR CSI final (ESC[99Z, cursor-style) does not match → literal text', () => {
+	it('treats a non-SGR CSI final (ESC[99Z, cursor-style) as literal text', () => {
 		// SGR_PATTERN requires an `m` terminator; `Z` is not in [0-9;], so no match at all.
 		const { output: result, directives } = expectAligned(`a${ESC}[99Zb`)
 		expect(directives).toBe(result.styles.length)
@@ -203,14 +203,14 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(result.styles).toEqual([])
 	})
 
-	it('a bare ESC with no bracket is literal text', () => {
+	it('treats a bare ESC with no bracket as literal text', () => {
 		const { output: result, directives } = expectAligned(`x${ESC}y`)
 		expect(directives).toBe(result.styles.length)
 		expect(result.format).toBe(`x${ESC}y`)
 		expect(result.styles).toEqual([])
 	})
 
-	it('a %-laden styled run doubles every literal % — only the inserted %c is real', () => {
+	it('doubles every literal % in a %-laden styled run — only the inserted %c is real', () => {
 		// Every literal % must double; the count helper proves exactly one real directive.
 		const {
 			output: { format, styles },
@@ -221,7 +221,7 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(styles).toEqual([`color:${COLOR_HEX.red}`])
 	})
 
-	it('a newline/tab-laden styled run keeps the whitespace verbatim in one %c', () => {
+	it('keeps whitespace verbatim in one %c for a newline/tab-laden styled run', () => {
 		const {
 			output: { format, styles },
 			directives,
@@ -231,7 +231,7 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(styles).toEqual([`color:${COLOR_HEX.blue}`])
 	})
 
-	it('emoji / CJK / surrogate-pair text in a styled run is preserved exactly', () => {
+	it('preserves emoji / CJK / surrogate-pair text in a styled run exactly', () => {
 		const text = '🎉日本語𝕏'
 		const {
 			output: { format, styles },
@@ -242,7 +242,7 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(styles).toEqual([`color:${COLOR_HEX.magenta}`])
 	})
 
-	it('a deeply-styled string (many runs) keeps every %c aligned with its CSS', () => {
+	it('keeps every %c aligned with its CSS for a deeply-styled string (many runs)', () => {
 		const styler = createStyler()
 		const parts = Array.from({ length: 50 }, (_, index) => {
 			const color = COLORS[index % COLORS.length]
@@ -259,7 +259,7 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(format.match(/%c/g)?.length).toBe(50)
 	})
 
-	it('a HUGE input returns promptly and stays aligned (no quadratic blowup)', () => {
+	it('returns promptly and stays aligned for a huge input (no quadratic blowup)', () => {
 		// A long alternating styled/plain string — proves the linear scan handles size. Each chunk is
 		// `\x1b[31mx\x1b[0m` + 'y'*20: the styled 'x' is one %c, the plain 'y' run after the reset is a
 		// second %c (empty CSS), so a 5000-chunk input yields 10000 aligned style entries.
@@ -275,19 +275,19 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(elapsed).toBeLessThan(2000)
 	})
 
-	it('the empty string short-circuits to { format: "", styles: [] }', () => {
+	it('short-circuits the empty string to { format: "", styles: [] }', () => {
 		const { output: result, directives } = expectAligned('')
 		expect(directives).toBe(result.styles.length)
 		expect(result).toEqual({ format: '', styles: [] })
 	})
 
-	it('a no-SGR string short-circuits (escaped text, no styles)', () => {
+	it('short-circuits a no-SGR string (escaped text, no styles)', () => {
 		const { output: result, directives } = expectAligned('plain 100% text')
 		expect(directives).toBe(result.styles.length)
 		expect(result).toEqual({ format: 'plain 100%% text', styles: [] })
 	})
 
-	it('a reset MID-RUN splits into a styled then an unstyled %c, both aligned', () => {
+	it('splits a mid-run reset into a styled then an unstyled %c, both aligned', () => {
 		const {
 			output: { format, styles },
 			directives,
@@ -297,7 +297,7 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		expect(styles).toEqual([`color:${COLOR_HEX.red}`, '', `color:${COLOR_HEX.green}`])
 	})
 
-	it('an empty field within a parameter list counts as a reset mid-sequence', () => {
+	it('counts an empty field within a parameter list as a reset mid-sequence', () => {
 		// `31;;1` → [31, 0, 1]: red set, then reset clears it, then bold → only bold survives.
 		const {
 			output: { format, styles },
@@ -345,14 +345,14 @@ describe('ansiToConsole — SGR → CSS derivation', () => {
 		}
 	})
 
-	it('a fg + bg + attribute compose in stable order (attributes, fg, bg)', () => {
+	it('composes a fg, bg, and attribute in stable order (attributes, fg, bg)', () => {
 		const { styles } = ansiToConsole(
 			`${CSI}${ATTRIBUTE_CODES.bold}m${CSI}${FOREGROUND_CODES.red}m${CSI}${BACKGROUND_CODES.blue}mx${RESET}`,
 		)
 		expect(styles).toEqual([`font-weight:bold;color:${COLOR_HEX.red};background:${COLOR_HEX.blue}`])
 	})
 
-	it('a reset clears every channel back to empty CSS (text before AND after the reset)', () => {
+	it('clears every channel back to empty CSS on reset (text before AND after the reset)', () => {
 		// 'styled' carries fg+bg+bold; after the reset, 'after' is an unstyled %c (empty CSS).
 		const cleared = ansiToConsole(`${CSI}31m${CSI}44m${CSI}1mstyled${RESET}after`)
 		expect(cleared.styles).toEqual([
@@ -361,28 +361,28 @@ describe('ansiToConsole — SGR → CSS derivation', () => {
 		])
 	})
 
-	it('a styled run with NO text before its terminating reset emits nothing (empty run dropped)', () => {
+	it('drops a styled run with no text before its terminating reset (empty run dropped)', () => {
 		// fg+bg+bold accumulate but no text carries them before the reset clears → only 'after' emits.
 		const { styles } = ansiToConsole(`${CSI}31m${CSI}44m${CSI}1m${RESET}after`)
 		expect(styles).toEqual([''])
 	})
 
-	it('a bare ESC[m is spec-equivalent to a reset', () => {
+	it('treats a bare ESC[m as spec-equivalent to a reset', () => {
 		const bare = ansiToConsole(`${CSI}31mred${CSI}mplain`)
 		expect(bare.styles).toEqual([`color:${COLOR_HEX.red}`, ''])
 	})
 
-	it('a later attribute is added once (idempotent within a run)', () => {
+	it('adds a repeated attribute only once (idempotent within a run)', () => {
 		const { styles } = ansiToConsole(`${CSI}1m${CSI}1mx${RESET}`)
 		expect(styles).toEqual(['font-weight:bold'])
 	})
 
-	it('a later background of the same channel replaces the earlier one', () => {
+	it('replaces an earlier background of the same channel with a later one', () => {
 		const { styles } = ansiToConsole(`${CSI}41m${CSI}44mx${RESET}`)
 		expect(styles).toEqual([`background:${COLOR_HEX.blue}`])
 	})
 
-	it('partially overrides named colors and attributes without changing other entries', () => {
+	it('overrides named colors and attributes partially without changing other entries', () => {
 		const text =
 			`${CSI}${ATTRIBUTE_CODES.bold}m${CSI}${FOREGROUND_CODES.red}mred${RESET}` +
 			`${CSI}${ATTRIBUTE_CODES.underline}m${CSI}${BACKGROUND_CODES.red}mback${RESET}` +

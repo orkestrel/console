@@ -26,7 +26,7 @@ import {
 	width,
 } from '@src/core'
 import { describe, expect, it } from 'vitest'
-import { ColorFixture, createFailure, createStubWriter, record } from '../../setup.js'
+import { ColorFixture, createFailure, createLogRecord, createStubWriter } from '../../setup.js'
 
 // strip / width — the pure, universal ANSI-aware string helpers. strip removes every
 // escape sequence; width is the visible code-point length (strip then count). Both must
@@ -176,7 +176,7 @@ describe('formatTime', () => {
 describe('formatRecord', () => {
 	it('lays out time LEVEL [name] message with a plain styler', () => {
 		const line = formatRecord(
-			record({ level: 'warn', message: 'low disk', name: 'fs' }),
+			createLogRecord({ level: 'warn', message: 'low disk', name: 'fs' }),
 			plain,
 			DEFAULT_THEME,
 		)
@@ -184,35 +184,47 @@ describe('formatRecord', () => {
 	})
 
 	it('omits the name segment when absent', () => {
-		const line = formatRecord(record({ level: 'info', message: 'plain' }), plain, DEFAULT_THEME)
+		const line = formatRecord(
+			createLogRecord({ level: 'info', message: 'plain' }),
+			plain,
+			DEFAULT_THEME,
+		)
 		expect(line).toBe('1970-01-01T00:00:00.000Z INFO plain')
 	})
 
 	it('upper-cases the level label', () => {
-		expect(formatRecord(record({ level: 'error', message: 'x' }), plain, DEFAULT_THEME)).toContain(
-			' ERROR ',
-		)
-		expect(formatRecord(record({ level: 'debug', message: 'x' }), plain, DEFAULT_THEME)).toContain(
-			' DEBUG ',
-		)
+		expect(
+			formatRecord(createLogRecord({ level: 'error', message: 'x' }), plain, DEFAULT_THEME),
+		).toContain(' ERROR ')
+		expect(
+			formatRecord(createLogRecord({ level: 'debug', message: 'x' }), plain, DEFAULT_THEME),
+		).toContain(' DEBUG ')
 	})
 
 	it('appends structured data as compact JSON, omitting it when absent or empty', () => {
 		expect(
-			formatRecord(record({ level: 'info', message: 'm', data: { a: 1 } }), plain, DEFAULT_THEME),
+			formatRecord(
+				createLogRecord({ level: 'info', message: 'm', data: { a: 1 } }),
+				plain,
+				DEFAULT_THEME,
+			),
 		).toContain('{"a":1}')
 		expect(
-			formatRecord(record({ level: 'info', message: 'm', data: {} }), plain, DEFAULT_THEME),
+			formatRecord(
+				createLogRecord({ level: 'info', message: 'm', data: {} }),
+				plain,
+				DEFAULT_THEME,
+			),
 		).not.toContain('{')
 		expect(
-			formatRecord(record({ level: 'info', message: 'm' }), plain, DEFAULT_THEME),
+			formatRecord(createLogRecord({ level: 'info', message: 'm' }), plain, DEFAULT_THEME),
 		).not.toContain('{')
 	})
 
 	it('colors the label through the styler (styling orthogonal to level)', () => {
 		// An enabled styler wraps the WARN label in yellow SGR; stripping restores the plain layout.
 		const styled = formatRecord(
-			record({ level: 'warn', message: 'hot', name: 'x' }),
+			createLogRecord({ level: 'warn', message: 'hot', name: 'x' }),
 			createStyler(),
 			DEFAULT_THEME,
 		)
@@ -223,7 +235,7 @@ describe('formatRecord', () => {
 	it('pins the exact default-theme bytes for a fixed-time logger line', () => {
 		expect(
 			formatRecord(
-				record({ level: 'warn', message: 'low disk', name: 'fs' }),
+				createLogRecord({ level: 'warn', message: 'low disk', name: 'fs' }),
 				createStyler(),
 				DEFAULT_THEME,
 			),
@@ -234,13 +246,21 @@ describe('formatRecord', () => {
 
 	it('pins every other default level in fixed-time logger lines', () => {
 		expect(
-			formatRecord(record({ level: 'debug', message: 'd' }), createStyler(), DEFAULT_THEME),
+			formatRecord(
+				createLogRecord({ level: 'debug', message: 'd' }),
+				createStyler(),
+				DEFAULT_THEME,
+			),
 		).toBe(`${ESC}2m1970-01-01T00:00:00.000Z${ESC}0m ${ESC}36mDEBUG${ESC}0m d`)
 		expect(
-			formatRecord(record({ level: 'info', message: 'i' }), createStyler(), DEFAULT_THEME),
+			formatRecord(createLogRecord({ level: 'info', message: 'i' }), createStyler(), DEFAULT_THEME),
 		).toBe(`${ESC}2m1970-01-01T00:00:00.000Z${ESC}0m ${ESC}34mINFO${ESC}0m i`)
 		expect(
-			formatRecord(record({ level: 'error', message: 'e' }), createStyler(), DEFAULT_THEME),
+			formatRecord(
+				createLogRecord({ level: 'error', message: 'e' }),
+				createStyler(),
+				DEFAULT_THEME,
+			),
 		).toBe(`${ESC}2m1970-01-01T00:00:00.000Z${ESC}0m ${ESC}31mERROR${ESC}0m e`)
 	})
 
@@ -250,7 +270,7 @@ describe('formatRecord', () => {
 			chrome: createStyler().underline.style,
 		})
 		const styled = formatRecord(
-			record({ level: 'warn', message: 'hot', name: 'x', data: { n: 1 } }),
+			createLogRecord({ level: 'warn', message: 'hot', name: 'x', data: { n: 1 } }),
 			createStyler(),
 			theme,
 		)
@@ -489,7 +509,7 @@ describe('renderTable', () => {
 		)
 	})
 
-	it('handles an empty body (header + rules only)', () => {
+	it('renders an empty body (header + rules only)', () => {
 		expect(renderTable({ columns: [{ label: 'Only' }], rows: [] })).toBe(
 			['┌──────┐', '│ Only │', '├──────┤', '└──────┘'].join('\n'),
 		)
@@ -693,7 +713,7 @@ describe('renderBar', () => {
 		expect(strip(bar)).toBe('█████░░░░░ 50% (5/10)')
 	})
 
-	it('a base styler (empty style) paints nothing — only an accumulated color shows', () => {
+	it('paints nothing for a base styler (empty style) — only an accumulated color shows', () => {
 		// renderBar colors the filled run THROUGH whatever styler chain it is given; a base styler
 		// has no color accumulated, so it renders verbatim — identical to omitting the styler.
 		expect(renderBar({ current: 5, total: 10, width: 10, styler: createStyler() })).toBe(
@@ -701,7 +721,7 @@ describe('renderBar', () => {
 		)
 	})
 
-	it('a disabled styler paints nothing — identical to no styler', () => {
+	it('paints nothing for a disabled styler — identical to no styler', () => {
 		const disabled = createStyler({ enabled: false })
 		expect(renderBar({ current: 4, total: 8, width: 8, styler: disabled })).toBe(
 			renderBar({ current: 4, total: 8, width: 8 }),
@@ -760,7 +780,7 @@ describe('strip — adversarial + non-SGR escape coverage', () => {
 		expect(strip(`${ESC_CHAR}]8;;https://example.com`)).toBe(`${ESC_CHAR}]8;;https://example.com`)
 	})
 
-	it('does not touch Unicode content — only escapes are removed', () => {
+	it('preserves Unicode content — only escapes are removed', () => {
 		expect(strip(`${ESC}32m中文 🚀 café${ESC}0m`)).toBe('中文 🚀 café')
 	})
 })
@@ -799,7 +819,7 @@ describe('width — the Unicode framework (code-point basis, documented gaps)', 
 		expect(width('a​b')).toBe(3)
 	})
 
-	it('an ANSI-only string has width 0; the empty string has width 0', () => {
+	it('reports width 0 for an ANSI-only string and width 0 for the empty string', () => {
 		expect(width(`${ESC}31m${ESC}0m`)).toBe(0)
 		expect(width('')).toBe(0)
 	})
@@ -813,7 +833,7 @@ describe('width — the Unicode framework (code-point basis, documented gaps)', 
 // facts: styled cells never drift, and wide-char columns are consistent by code point.
 
 describe('renderer column alignment — styled + wide cells (visible-width basis)', () => {
-	it('renderTable keeps every row the same VISIBLE width when a cell is ANSI-styled', () => {
+	it('keeps every row the same VISIBLE width via `renderTable` when a cell is ANSI-styled', () => {
 		const styled = `${ESC}31mred${ESC}0m` // visible 'red' (3)
 		const table = renderTable({
 			columns: [{ label: 'C' }],
@@ -828,7 +848,7 @@ describe('renderer column alignment — styled + wide cells (visible-width basis
 		)
 	})
 
-	it('renderTable columns are internally consistent for CJK cells (code-point sizing)', () => {
+	it('sizes columns consistently for CJK cells via `renderTable` (code-point sizing)', () => {
 		// Each row is sized by code-point width — so the grid does not drift relative to itself,
 		// even though a terminal would show the CJK column two cells wider. Pins the gap.
 		const table = renderTable({
@@ -843,7 +863,7 @@ describe('renderer column alignment — styled + wide cells (visible-width basis
 		)
 	})
 
-	it('renderBox frames a styled multi-line body with every row at equal visible width', () => {
+	it('frames a styled multi-line body via `renderBox` with every row at equal visible width', () => {
 		const box = renderBox({
 			content: `${ESC}32m✔ ok${ESC}0m\nplain line`,
 			styler: colorStyler.dim,
@@ -856,7 +876,7 @@ describe('renderer column alignment — styled + wide cells (visible-width basis
 		)
 	})
 
-	it('renderSeparator keeps the exact visible width with a styled, wide-char title', () => {
+	it('keeps the exact visible width via `renderSeparator` with a styled, wide-char title', () => {
 		// The title carries escapes AND a CJK glyph; the rule's visible width is still exact by
 		// the code-point basis (the escapes do not count; the CJK glyph counts as its code points).
 		const rule = renderSeparator({ title: `${ESC}36m中${ESC}0m`, width: 11 })
@@ -868,15 +888,15 @@ describe('renderer column alignment — styled + wide cells (visible-width basis
 // ── align / repeatTo boundary cases ─────────────────────────────────────────────────────
 
 describe('align — boundary widths', () => {
-	it('a target of 0 truncates to the empty string', () => {
+	it('truncates to the empty string for a target of 0', () => {
 		expect(align('hi', 0)).toBe('')
 	})
 
-	it('a negative target also yields empty (slice(0, negative) is empty)', () => {
+	it('yields empty for a negative target too (slice(0, negative) is empty)', () => {
 		expect(align('hi', -2)).toBe('')
 	})
 
-	it('padding the empty string yields all spaces of the target width', () => {
+	it('pads the empty string to all spaces of the target width', () => {
 		expect(align('', 3)).toBe('   ')
 		expect(align('', 3, 'right')).toBe('   ')
 		expect(align('', 0)).toBe('')
@@ -891,12 +911,12 @@ describe('align — boundary widths', () => {
 })
 
 describe('repeatTo — degenerate units', () => {
-	it('an empty unit yields the empty string for any count', () => {
+	it('yields the empty string for an empty unit at any count', () => {
 		expect(repeatTo('', 5)).toBe('')
 		expect(repeatTo('', 0)).toBe('')
 	})
 
-	it('only the EMPTY unit hits the per === 0 guard — a ZWSP counts as one code point and tiles', () => {
+	it('hits the per === 0 guard only on the EMPTY unit — a ZWSP counts as one code point and tiles', () => {
 		// width counts code points, so a U+200B (ZWSP) is width 1, NOT 0: repeatTo tiles it like any
 		// single-code-point unit (5 ZWSPs), and the per === 0 short-circuit fires only for '' (above).
 		expect(width('​')).toBe(1)
@@ -948,7 +968,7 @@ describe('stringifyValue — exotic / adversarial values', () => {
 		expect(stringifyValue({ a: { b: { c: [1, 2] } } })).toBe('{"a":{"b":{"c":[1,2]}}}')
 	})
 
-	it('an Error subclass with a throwing getter on a field still renders as name: message', () => {
+	it('renders an Error subclass with a throwing getter on a field as name: message', () => {
 		// The Error arm reads only `.name` / `.message`, so an exotic own-field never matters.
 		const error = new RangeError('out')
 		expect(stringifyValue(error)).toBe('RangeError: out')
@@ -963,32 +983,32 @@ describe('renderBar — additional boundaries', () => {
 		expect(renderBar({ current: 1, total: 8, width: 4 })).toBe('█░░░ 13% (1/8)')
 	})
 
-	it('a width of 0 yields an empty track but still the percentage + count label', () => {
+	it('yields an empty track with the percentage + count label for a width of 0', () => {
 		expect(renderBar({ current: 5, total: 10, width: 0 })).toBe(' 50% (5/10)')
 	})
 
-	it('a non-integer current is clamped and shown verbatim in the count', () => {
+	it('clamps a non-integer current and shows it verbatim in the count', () => {
 		// 2.5/10 → 25%, round(2.5/10·10)=3 cells; the count shows the clamped (unrounded) 2.5.
 		expect(renderBar({ current: 2.5, total: 10, width: 10 })).toBe('███░░░░░░░ 25% (2.5/10)')
 	})
 })
 
 describe('renderBox — title boundary cases', () => {
-	it('a title exactly as wide as the content widens the box so the frame stays rectangular', () => {
+	it('widens the box for a title wider than the content so the frame stays rectangular', () => {
 		const box = renderBox({ content: 'x', title: 'WIDE' })
 		const widths = box.split('\n').map((row) => width(row))
 		expect(new Set(widths).size).toBe(1) // top edge (with title) equals body + bottom
 		expect(box.split('\n')[0]).toContain(' WIDE ')
 	})
 
-	it('a styled title in the top border keeps the box rectangular (visible width drives it)', () => {
+	it('keeps the box rectangular for a styled title in the top border (visible width drives it)', () => {
 		const box = renderBox({ content: 'body', title: `${ESC}33mT${ESC}0m`, styler: colorStyler.dim })
 		const widths = box.split('\n').map((row) => width(row))
 		expect(new Set(widths).size).toBe(1)
 		expect(strip(box).split('\n')[0]).toContain(' T ')
 	})
 
-	it('an empty-string content renders a single body row (one empty line framed)', () => {
+	it('renders a single body row for empty-string content (one empty line framed)', () => {
 		// ''.split('\n') is [''], so the box has exactly one (blank) content row.
 		const box = renderBox({ content: '' })
 		const rows = box.split('\n')
@@ -1042,7 +1062,7 @@ describe('strip — F6 broadened grammar (colon-params, nF, Fp, Fe, Fs, DCS/PM/A
 		).toBe('abc')
 	})
 
-	it('an unterminated CSI/OSC still passes through untouched (the lead-arm ordering does not over-match)', () => {
+	it('passes an unterminated CSI/OSC through untouched (the lead-arm ordering does not over-match)', () => {
 		expect(strip(`${ESC_CHAR}[31`)).toBe(`${ESC_CHAR}[31`)
 		expect(strip(`${ESC_CHAR}]8;;https://example.com`)).toBe(`${ESC_CHAR}]8;;https://example.com`)
 	})
@@ -1072,7 +1092,7 @@ describe('stripControls', () => {
 		expect(stripControls('plain text')).toBe('plain text')
 	})
 
-	it('ALSO strips the raw ESC byte (0x1B is a C0 control) — ANSI removal is strip()s job, run FIRST', () => {
+	it('also strips the raw ESC byte (0x1B is a C0 control) — ANSI removal is strip()s job, run FIRST', () => {
 		// stripControls is a naive C0-control pass with no ANSI awareness: it removes the ESC byte
 		// itself (0x1B falls in \x0E-\x1F), leaving the SGR payload as garbage text. The server sink
 		// therefore always runs strip() BEFORE stripControls() on non-TTY output (F6/e).
@@ -1087,7 +1107,7 @@ describe('stripControls', () => {
 		expect(stripControls(input)).toBe('ab')
 	})
 
-	it('the empty string stays empty', () => {
+	it('leaves the empty string empty', () => {
 		expect(stripControls('')).toBe('')
 	})
 })
@@ -1095,12 +1115,12 @@ describe('stripControls', () => {
 // ── F7 — renderBox / renderTable no longer throw RangeError on very large inputs ────────────
 
 describe('renderBox / renderTable — F7 large-input hardening (no RangeError)', () => {
-	it('renderBox handles ~150k lines of content without a RangeError (reduce, not spread-max)', () => {
+	it('renders ~150k lines of content via `renderBox` without a RangeError (reduce, not spread-max)', () => {
 		const content = Array.from({ length: 150000 }, (_, index) => `line${index}`).join('\n')
 		expect(() => renderBox({ content })).not.toThrow()
 	})
 
-	it('renderTable handles ~150k rows without a RangeError (reduce, not spread-max)', () => {
+	it('renders ~150k rows via `renderTable` without a RangeError (reduce, not spread-max)', () => {
 		const rows = Array.from({ length: 150000 }, (_, index) => [`r${index}`])
 		expect(() => renderTable({ columns: [{ label: 'X' }], rows })).not.toThrow()
 	})
@@ -1152,16 +1172,16 @@ describe('renderTreeChildren', () => {
 // ── M5 — renderBox: padding is clamped (Math.max(0, Math.trunc(...))) — never throws/misrenders ──
 
 describe('renderBox — M5 padding hardening (negative / fractional padding)', () => {
-	it('a negative padding is clamped to 0 (no throw, tight box)', () => {
+	it('clamps negative padding to 0 (no throw, tight box)', () => {
 		expect(() => renderBox({ content: 'x', padding: -3 })).not.toThrow()
 		expect(renderBox({ content: 'x', padding: -3 })).toBe(renderBox({ content: 'x', padding: 0 }))
 	})
 
-	it('a fractional padding is truncated toward zero', () => {
+	it('truncates fractional padding toward zero', () => {
 		expect(renderBox({ content: 'x', padding: 2.9 })).toBe(renderBox({ content: 'x', padding: 2 }))
 	})
 
-	it('padding 0 renders content flush against the border', () => {
+	it('renders content flush against the border at padding 0', () => {
 		expect(renderBox({ content: 'x', padding: 0 })).toBe(['┌─┐', '│x│', '└─┘'].join('\n'))
 	})
 })

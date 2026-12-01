@@ -2,7 +2,7 @@ import type { ProgressEventMap } from '@src/core'
 import { createStyler, createTheme, DEFAULT_THEME, Progress, strip } from '@src/core'
 import { describe, expect, it } from 'vitest'
 import { createRecorder, createRecorders } from '@orkestrel/test'
-import { createRecordingSink, normalizeVisible, bars } from '../../setup.js'
+import { createRecordingSink, normalizeVisible, readFrames } from '../../setup.js'
 
 // Progress — the update-driven, observable progress bar. update(current) recomputes the bar
 // through renderBar, writes `\r` + bar to its sink, and emits { current, total } on `update`;
@@ -40,15 +40,15 @@ describe('Progress', () => {
 				styler: PLAIN,
 			})
 			progress.update(3)
-			expect(bars(sink)).toEqual(['███░░░░░░░ 30% (3/10) downloading'])
+			expect(readFrames(sink)).toEqual(['███░░░░░░░ 30% (3/10) downloading'])
 		})
 
-		it('an update message overrides the initial message for subsequent renders', () => {
+		it('overrides the initial message for subsequent renders via an update message', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: 10, width: 10, message: 'a', sink, styler: PLAIN })
 			progress.update(2, 'b')
 			progress.update(4) // keeps 'b'
-			expect(bars(sink)).toEqual(['██░░░░░░░░ 20% (2/10) b', '████░░░░░░ 40% (4/10) b'])
+			expect(readFrames(sink)).toEqual(['██░░░░░░░░ 20% (2/10) b', '████░░░░░░ 40% (4/10) b'])
 		})
 
 		it('tracks several updates in order', () => {
@@ -57,7 +57,7 @@ describe('Progress', () => {
 			progress.update(1)
 			progress.update(2)
 			progress.update(3)
-			expect(bars(sink)).toEqual(['█░░░ 25% (1/4)', '██░░ 50% (2/4)', '███░ 75% (3/4)'])
+			expect(readFrames(sink)).toEqual(['█░░░ 25% (1/4)', '██░░ 50% (2/4)', '███░ 75% (3/4)'])
 		})
 	})
 
@@ -67,7 +67,7 @@ describe('Progress', () => {
 			const progress = new Progress({ total: 10, width: 5, sink, styler: PLAIN })
 			progress.update(50)
 			expect(progress.current).toBe(10)
-			expect(bars(sink)).toEqual(['█████ 100% (10/10)'])
+			expect(readFrames(sink)).toEqual(['█████ 100% (10/10)'])
 		})
 
 		it('clamps a negative to zero', () => {
@@ -75,10 +75,10 @@ describe('Progress', () => {
 			const progress = new Progress({ total: 10, width: 5, sink, styler: PLAIN })
 			progress.update(-3)
 			expect(progress.current).toBe(0)
-			expect(bars(sink)).toEqual(['░░░░░ 0% (0/10)'])
+			expect(readFrames(sink)).toEqual(['░░░░░ 0% (0/10)'])
 		})
 
-		it('the emitted progress carries the CLAMPED current', () => {
+		it('carries the clamped current in the emitted progress', () => {
 			const progress = new Progress({ total: 10, sink: createRecordingSink(), styler: PLAIN })
 			const events = createRecorders<ProgressEventMap, 'update'>(progress.emitter, ['update'])
 			progress.update(999)
@@ -123,7 +123,7 @@ describe('Progress', () => {
 			expect(events.succeed.count).toBe(1)
 		})
 
-		it('succeed() with no argument keeps the current message', () => {
+		it('keeps the current message when succeed is called with no argument', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: 4, width: 4, message: 'kept', sink, styler: PLAIN })
 			progress.succeed()
@@ -256,7 +256,7 @@ describe('Progress', () => {
 	})
 
 	describe('the update / succeed events — the observation seam', () => {
-		it('initial on-hooks subscribe at construction', () => {
+		it('subscribes initial on-hooks at construction', () => {
 			const seen: Array<{ current: number; total: number }> = []
 			const progress = new Progress({
 				total: 10,
@@ -268,7 +268,7 @@ describe('Progress', () => {
 			expect(seen).toEqual([{ current: 5, total: 10 }])
 		})
 
-		it('a throwing update listener is isolated and routed to the error handler', () => {
+		it('isolates a throwing update listener and routes it to the error handler', () => {
 			const errors = createRecorder<readonly [error: unknown, event: string]>()
 			const progress = new Progress({
 				total: 10,
@@ -286,32 +286,32 @@ describe('Progress', () => {
 	})
 
 	describe('degenerate total — bounds at total <= 0', () => {
-		it('a total of 0 renders a FULL bar on update (nothing to fill toward)', () => {
+		it('renders a FULL bar on update for a total of 0 (nothing to fill toward)', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: 0, width: 4, sink, styler: PLAIN })
 			progress.update(0)
 			// renderBar treats total <= 0 as already full: a full track at 100%.
-			expect(bars(sink)).toEqual(['████ 100% (0/0)'])
+			expect(readFrames(sink)).toEqual(['████ 100% (0/0)'])
 		})
 
-		it('a total of 0 clamps current to 0 (min(0, current)) and stays full', () => {
+		it('clamps current to 0 (min(0, current)) and stays full for a total of 0', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: 0, width: 4, sink, styler: PLAIN })
 			progress.update(5) // clamped to [0, 0] ⇒ 0
 			expect(progress.current).toBe(0)
-			expect(bars(sink)).toEqual(['████ 100% (0/0)'])
+			expect(readFrames(sink)).toEqual(['████ 100% (0/0)'])
 		})
 
-		it('a negative total renders a full bar and the literal total in the count', () => {
+		it('renders a full bar and the literal total in the count for a negative total', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: -1, width: 4, sink, styler: PLAIN })
 			progress.update(0)
-			expect(bars(sink)).toEqual(['████ 100% (0/-1)'])
+			expect(readFrames(sink)).toEqual(['████ 100% (0/-1)'])
 		})
 	})
 
 	describe('succeed / fail idempotency (terminal is sticky)', () => {
-		it('a second succeed() after succeed() is ignored — no extra write, no extra event', () => {
+		it('ignores a second succeed() after succeed() — no extra write, no extra event', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: 10, width: 10, sink, styler: PLAIN })
 			const events = createRecorders<ProgressEventMap, 'succeed'>(progress.emitter, ['succeed'])
@@ -322,7 +322,7 @@ describe('Progress', () => {
 			expect(events.succeed.count).toBe(1)
 		})
 
-		it('succeed() after fail() is ignored (fail already made it terminal)', () => {
+		it('ignores succeed() after fail() (fail already made it terminal)', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: 10, width: 10, sink, styler: PLAIN })
 			const events = createRecorders<ProgressEventMap, 'succeed'>(progress.emitter, ['succeed'])
@@ -334,7 +334,7 @@ describe('Progress', () => {
 			expect(progress.succeeded).toBe(false)
 		})
 
-		it('fail() after succeed() is ignored (succeed already made it terminal)', () => {
+		it('ignores fail() after succeed() (succeed already made it terminal)', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: 10, width: 10, sink, styler: PLAIN })
 			progress.succeed('done')
@@ -346,21 +346,21 @@ describe('Progress', () => {
 	})
 
 	describe('update at the exact boundary', () => {
-		it('update(total) fills the bar to 100% without marking succeeded', () => {
+		it('fills the bar to 100% at total without marking succeeded', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: 10, width: 10, sink, styler: PLAIN })
 			progress.update(10)
 			expect(progress.current).toBe(10)
 			expect(progress.succeeded).toBe(false) // update(total) is not succeed()
 			expect(progress.active).toBe(true)
-			expect(bars(sink)).toEqual(['██████████ 100% (10/10)'])
+			expect(readFrames(sink)).toEqual(['██████████ 100% (10/10)'])
 		})
 
-		it('update(0) renders an empty bar at 0%', () => {
+		it('renders an empty bar at 0% when updated with 0', () => {
 			const sink = createRecordingSink()
 			const progress = new Progress({ total: 10, width: 10, sink, styler: PLAIN })
 			progress.update(0)
-			expect(bars(sink)).toEqual(['░░░░░░░░░░ 0% (0/10)'])
+			expect(readFrames(sink)).toEqual(['░░░░░░░░░░ 0% (0/10)'])
 		})
 	})
 
@@ -378,7 +378,7 @@ describe('Progress', () => {
 			expect(progress.emitter.destroyed).toBe(true)
 		})
 
-		it('update after destroy still advances (destroy tears down only the emitter, not the bar)', () => {
+		it('still advances on update after destroy (destroy tears down only the emitter, not the bar)', () => {
 			// destroy() destroys the emitter but leaves `active` true — an update still clamps + writes
 			// (the emit is safe on a destroyed emitter). Documents the post-destroy shape.
 			const sink = createRecordingSink()
@@ -386,7 +386,7 @@ describe('Progress', () => {
 			progress.destroy()
 			expect(() => progress.update(5)).not.toThrow()
 			expect(progress.current).toBe(5)
-			expect(bars(sink)).toEqual(['█████░░░░░ 50% (5/10)'])
+			expect(readFrames(sink)).toEqual(['█████░░░░░ 50% (5/10)'])
 		})
 	})
 })

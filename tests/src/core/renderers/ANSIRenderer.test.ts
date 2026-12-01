@@ -110,7 +110,7 @@ describe('ANSIRenderer', () => {
 			expect(renderer.render(style, 'alert')).toBe(`${ESC}1;4;31;47malert${RESET}`)
 		})
 
-		it('a single open and a single reset wrap the whole run', () => {
+		it('wraps the whole run in a single open and a single reset', () => {
 			const renderer = new ANSIRenderer()
 			const out = renderer.render({ foreground: 'green', attributes: ['italic'] }, 'hello world')
 			expect(out.startsWith(`${ESC}3;32m`)).toBe(true)
@@ -122,13 +122,13 @@ describe('ANSIRenderer', () => {
 	})
 
 	describe('pass-through cases', () => {
-		it('the EMPTY style returns text verbatim — no escape codes', () => {
+		it('returns text verbatim for the EMPTY style — no escape codes', () => {
 			const renderer = new ANSIRenderer()
 			expect(renderer.render(EMPTY_STYLE, 'plain')).toBe('plain')
 			expect(renderer.render({ attributes: [] }, 'plain')).toBe('plain')
 		})
 
-		it('the empty string returns empty — never an empty styled wrapper', () => {
+		it('returns empty for the empty string — never an empty styled wrapper', () => {
 			const renderer = new ANSIRenderer()
 			expect(renderer.render({ foreground: 'red', attributes: ['bold'] }, '')).toBe('')
 			expect(renderer.render(EMPTY_STYLE, '')).toBe('')
@@ -146,7 +146,7 @@ describe('ANSIRenderer', () => {
 	})
 
 	describe('exhaustive + payload edge cases', () => {
-		it('all six attributes with a fg and a bg compose into one sequence, attrs-first', () => {
+		it('composes all six attributes with a fg and a bg into one sequence, attrs-first', () => {
 			const renderer = new ANSIRenderer()
 			const style: Style = {
 				foreground: 'cyan',
@@ -157,14 +157,14 @@ describe('ANSIRenderer', () => {
 			expect(renderer.render(style, 'x')).toBe(`${ESC}1;2;3;4;7;9;36;41mx${RESET}`)
 		})
 
-		it('a default fg with a real bg emits only the bg code (the default contributes nothing)', () => {
+		it('emits only the bg code for a default fg with a real bg (the default contributes nothing)', () => {
 			const renderer = new ANSIRenderer()
 			expect(
 				renderer.render({ foreground: 'default', background: 'blue', attributes: [] }, 'x'),
 			).toBe(`${ESC}44mx${RESET}`)
 		})
 
-		it('an attribute with both colors default emits only the attribute code', () => {
+		it('emits only the attribute code when both colors are default', () => {
 			const renderer = new ANSIRenderer()
 			expect(
 				renderer.render(
@@ -199,7 +199,7 @@ describe('ANSIRenderer', () => {
 			)
 		})
 
-		it('a duplicated attribute in the list emits its code twice (the renderer trusts the list)', () => {
+		it('emits a duplicated attribute code twice when listed twice (the renderer trusts the list)', () => {
 			// The renderer does not de-duplicate (the Styler does, upstream) — it maps the list as given.
 			const renderer = new ANSIRenderer()
 			expect(renderer.render({ attributes: ['bold', 'bold'] }, 'x')).toBe(`${ESC}1;1mx${RESET}`)

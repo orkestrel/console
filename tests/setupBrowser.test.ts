@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captureConsole } from './setupBrowser.js'
+import { captureConsole, expectAligned } from './setupBrowser.js'
 
 // `captureConsole` swaps the global `console`'s `log` / `warn` / `error` methods, which exist
 // identically in Node and in a browser; it touches no DOM, `window`, or Vue API. Its whole
@@ -58,6 +58,18 @@ describe('captureConsole', () => {
 		capture.restore()
 		console.log('after restore')
 		expect(capture.log.count).toBe(0)
+	})
+})
+
+describe('expectAligned', () => {
+	it('returns converted console output and counts %c directives while ignoring escaped percents', () => {
+		const plain = expectAligned('100% done')
+		expect(plain.directives).toBe(0)
+		expect(plain.output.format).toBe('100%% done')
+
+		const styled = expectAligned('\x1b[31mred\x1b[0m and 50%')
+		expect(styled.directives).toBe(2)
+		expect(styled.output.styles).toHaveLength(2)
 	})
 })
 

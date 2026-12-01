@@ -41,14 +41,14 @@ describe('createStyler', () => {
 		expect(styler.red.style.foreground).toBe('red')
 	})
 
-	it('enabled:false returns text verbatim', () => {
+	it('returns text verbatim when enabled is false', () => {
 		const styler = createStyler({ enabled: false })
 		expect(styler.enabled).toBe(false)
 		expect(styler.red.bold('x')).toBe('x')
 		expect(styler.green('ok')).toBe('ok')
 	})
 
-	it('options.renderer retargets output without touching the style model', () => {
+	it('retargets output via options.renderer without touching the style model', () => {
 		// A stand-in renderer (the C-f %c seam) consuming the SAME Style DATA.
 		const renderer = createColorRenderer()
 		const styler = createStyler({ renderer })
@@ -67,7 +67,7 @@ describe('createStyler', () => {
 })
 
 describe('createTheme', () => {
-	it('with no options, yields the default vocabulary as a fresh value', () => {
+	it('yields the default vocabulary as a fresh value when no options are given', () => {
 		const theme = createTheme()
 		expect(theme).toEqual(DEFAULT_THEME)
 		expect(theme).not.toBe(DEFAULT_THEME)
@@ -252,7 +252,7 @@ describe('createConsoleSink', () => {
 		])
 	})
 
-	it('an omitted level falls back to console.log', () => {
+	it('falls back to console.log for an omitted level', () => {
 		const seen = createRecorder<readonly [string]>()
 		console.log = seen.handler
 		const sink = createConsoleSink()
@@ -383,7 +383,7 @@ describe('createCaptureResult', () => {
 	})
 
 	describe('createCaptureResult — boundary shapes', () => {
-		it('a sync fn that logs nothing yields an empty messages list and its value', () => {
+		it('yields an empty messages list and its value for a sync fn that logs nothing', () => {
 			const { value, messages } = createCaptureResult(() => 7)
 			expect(value).toBe(7)
 			expect(messages).toEqual([])
@@ -408,7 +408,7 @@ describe('createCaptureResult', () => {
 			expect(createCaptureResult(() => undefined).value).toBeUndefined()
 		})
 
-		it('a sync throw discards the captured messages (only the throw propagates)', () => {
+		it('discards the captured messages on a sync throw (only the throw propagates)', () => {
 			// The sync-throw path destroys the capture and rethrows — there is no CaptureResult to read,
 			// so the buffered "before throw" line is never surfaced (documents the contract).
 			const caught = attempt(() => {
@@ -422,7 +422,7 @@ describe('createCaptureResult', () => {
 			expect(caught.error).toBeInstanceOf(Error)
 		})
 
-		it('the async overload resolves to a Promise even when fn returns a resolved promise of a value', async () => {
+		it('resolves the async overload to a Promise even when fn returns a resolved promise of a value', async () => {
 			const result = createCaptureResult(() => Promise.resolve('async value'))
 			expect(result).toBeInstanceOf(Promise)
 			const { value, messages } = await result

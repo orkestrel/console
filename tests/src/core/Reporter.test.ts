@@ -1,6 +1,6 @@
 import { createStyler, createTheme, DEFAULT_THEME, Reporter, strip } from '@src/core'
 import { describe, expect, it } from 'vitest'
-import { createRecordingSink, createTestReporter, firstLine } from '../../setup.js'
+import { createRecordingSink, createTestReporter, readFirstWrite } from '../../setup.js'
 
 // Reporter — the lean, EVENT-FREE narrative front-end: section / step / timing / status /
 // table / tree / box / line / blank, each formatting through the ONE styler + the pure
@@ -19,8 +19,8 @@ describe('Reporter', () => {
 			const { reporter, sink } = createTestReporter(13)
 			reporter.section('Hi')
 			// width 13: ` Hi ` (4 visible) centered, 9 fill split 4 / 5.
-			expect(firstLine(sink)).toBe('──── Hi ─────')
-			expect(strip(firstLine(sink))).toHaveLength(13)
+			expect(readFirstWrite(sink)).toBe('──── Hi ─────')
+			expect(strip(readFirstWrite(sink))).toHaveLength(13)
 		})
 
 		it('writes through the sink with no level hint (not the error stream)', () => {
@@ -34,13 +34,13 @@ describe('Reporter', () => {
 		it('writes a bare step line with no position', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.step('compiling')
-			expect(firstLine(sink)).toBe('compiling')
+			expect(readFirstWrite(sink)).toBe('compiling')
 		})
 
 		it('prefixes [index/total] when a position is given', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.step('bundling', { index: 2, total: 5 })
-			expect(firstLine(sink)).toBe('[2/5] bundling')
+			expect(readFirstWrite(sink)).toBe('[2/5] bundling')
 		})
 	})
 
@@ -48,13 +48,13 @@ describe('Reporter', () => {
 		it('renders sub-second durations as milliseconds', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.timing('lint', 850)
-			expect(firstLine(sink)).toBe('lint … 850ms')
+			expect(readFirstWrite(sink)).toBe('lint … 850ms')
 		})
 
 		it('renders >= 1s durations as seconds to 2 decimals', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.timing('build', 1234)
-			expect(firstLine(sink)).toBe('build … 1.23s')
+			expect(readFirstWrite(sink)).toBe('build … 1.23s')
 		})
 	})
 
@@ -86,7 +86,7 @@ describe('Reporter', () => {
 			const sink = createRecordingSink()
 			const reporter = new Reporter({ sink, styler: createStyler() })
 			reporter.status('error', 'failure')
-			const text = firstLine(sink)
+			const text = readFirstWrite(sink)
 			expect(text).toContain('\x1b[31m') // red — error's color
 			expect(strip(text)).toBe('✖ failure')
 			expect(sink.calls[0]?.[1]).toBe('error')
@@ -104,7 +104,7 @@ describe('Reporter', () => {
 				}),
 			})
 			reporter.status('warn', 'check')
-			expect(firstLine(sink)).toBe('\x1b[1;95m?\x1b[0m \x1b[1;95mcheck\x1b[0m')
+			expect(readFirstWrite(sink)).toBe('\x1b[1;95m?\x1b[0m \x1b[1;95mcheck\x1b[0m')
 		})
 	})
 
@@ -126,14 +126,14 @@ describe('Reporter', () => {
 			const sink = createRecordingSink()
 			const reporter = new Reporter({ sink, width: 8 })
 			reporter.section('S')
-			expect(firstLine(sink)).toBe('\x1b[2m──\x1b[0m \x1b[2mS\x1b[0m \x1b[2m───\x1b[0m')
+			expect(readFirstWrite(sink)).toBe('\x1b[2m──\x1b[0m \x1b[2mS\x1b[0m \x1b[2m───\x1b[0m')
 		})
 
 		it('pins the exact default-theme bytes for a two-level tree', () => {
 			const sink = createRecordingSink()
 			const reporter = new Reporter({ sink })
 			reporter.tree({ root: { label: 'root', children: [{ label: 'a' }, { label: 'b' }] } })
-			expect(firstLine(sink)).toBe('root\n\x1b[2m├─ \x1b[0ma\n\x1b[2m└─ \x1b[0mb')
+			expect(readFirstWrite(sink)).toBe('root\n\x1b[2m├─ \x1b[0ma\n\x1b[2m└─ \x1b[0mb')
 		})
 
 		it('uses accent only for the positioned step prefix', () => {
@@ -144,7 +144,7 @@ describe('Reporter', () => {
 				theme: createTheme({ accent: createStyler().brightMagenta.bold.style }),
 			})
 			reporter.step('bundle', { index: 2, total: 5 })
-			expect(firstLine(sink)).toBe('\x1b[1;95m[2/5]\x1b[0m bundle')
+			expect(readFirstWrite(sink)).toBe('\x1b[1;95m[2/5]\x1b[0m bundle')
 		})
 
 		it('uses chrome for section, timing suffix, table, tree, and box frames', () => {
@@ -206,19 +206,19 @@ describe('Reporter', () => {
 				rows: [['1']],
 				styler: createStyler().red,
 			})
-			expect(firstLine(sink)).toContain('\x1b[31m┌───┐\x1b[0m')
-			expect(firstLine(sink)).not.toContain('\x1b[2;31m')
+			expect(readFirstWrite(sink)).toContain('\x1b[31m┌───┐\x1b[0m')
+			expect(readFirstWrite(sink)).not.toContain('\x1b[2;31m')
 		})
 
-		it('table writes a bordered grid built from the columns + rows', () => {
+		it('writes a bordered grid built from the columns + rows via `table`', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.table({ columns: [{ label: 'A' }, { label: 'B' }], rows: [['1', '22']] })
-			expect(firstLine(sink)).toBe(
+			expect(readFirstWrite(sink)).toBe(
 				['┌───┬────┐', '│ A │ B  │', '├───┼────┤', '│ 1 │ 22 │', '└───┴────┘'].join('\n'),
 			)
 		})
 
-		it('tree writes the nested connectors', () => {
+		it('writes the nested connectors via `tree`', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.tree({
 				root: {
@@ -226,39 +226,39 @@ describe('Reporter', () => {
 					children: [{ label: 'a' }, { label: 'b', children: [{ label: 'c' }] }],
 				},
 			})
-			expect(firstLine(sink)).toBe(['root', '├─ a', '└─ b', '   └─ c'].join('\n'))
+			expect(readFirstWrite(sink)).toBe(['root', '├─ a', '└─ b', '   └─ c'].join('\n'))
 		})
 
-		it('box frames the content, defaulting its width to the reporter width', () => {
+		it('frames the content, defaulting its width to the reporter width via `box`', () => {
 			const { reporter, sink } = createTestReporter(8)
 			reporter.box({ content: 'hi' })
 			// width 8 ⇒ inner 4 (8 − 2 borders − 2 padding); 'hi' left-padded to 4.
-			expect(firstLine(sink)).toBe(['┌──────┐', '│ hi   │', '└──────┘'].join('\n'))
+			expect(readFirstWrite(sink)).toBe(['┌──────┐', '│ hi   │', '└──────┘'].join('\n'))
 		})
 
-		it('an explicit box option overrides the reporter default', () => {
+		it('overrides the reporter default with an explicit box option', () => {
 			const { reporter, sink } = createTestReporter(40)
 			reporter.box({ content: 'x', border: 'double' })
 			// double border + the box hugs 'x' since no per-call width (the reporter default applies).
-			expect(firstLine(sink)).toContain('╔')
-			expect(firstLine(sink)).toContain('║ x')
+			expect(readFirstWrite(sink)).toContain('╔')
+			expect(readFirstWrite(sink)).toContain('║ x')
 		})
 	})
 
 	describe('line / blank', () => {
-		it('line writes the text verbatim (already-styled content honored)', () => {
+		it('writes the text verbatim (already-styled content honored) via `line`', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.line('  indented raw line  ')
-			expect(firstLine(sink)).toBe('  indented raw line  ')
+			expect(readFirstWrite(sink)).toBe('  indented raw line  ')
 		})
 
-		it('blank writes one empty line by default', () => {
+		it('writes one empty line by default via `blank`', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.blank()
 			expect(sink.calls).toEqual([['', undefined]])
 		})
 
-		it('blank writes `count` empty lines', () => {
+		it('writes `count` empty lines via `blank`', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.blank(3)
 			expect(sink.calls.map(([text]) => text)).toEqual(['', '', ''])
@@ -266,62 +266,62 @@ describe('Reporter', () => {
 	})
 
 	describe('boundary + edge inputs', () => {
-		it('timing renders exactly one second as 1.00s (the ms→s threshold is inclusive)', () => {
+		it('renders exactly one second as 1.00s (the ms→s threshold is inclusive) via `timing`', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.timing('exact', 1000)
-			expect(firstLine(sink)).toBe('exact … 1.00s')
+			expect(readFirstWrite(sink)).toBe('exact … 1.00s')
 		})
 
-		it('timing renders 0ms', () => {
+		it('renders 0ms via `timing`', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.timing('instant', 0)
-			expect(firstLine(sink)).toBe('instant … 0ms')
+			expect(readFirstWrite(sink)).toBe('instant … 0ms')
 		})
 
-		it('blank(0) writes no lines', () => {
+		it('writes no lines when blank is called with 0', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.blank(0)
 			expect(sink.calls).toHaveLength(0)
 		})
 
-		it('section with an empty title still emits a rule of the reporter width', () => {
+		it('emits a rule of the reporter width for section with an empty title', () => {
 			const { reporter, sink } = createTestReporter(10)
 			reporter.section('')
 			// An empty title centers '  ' (two gap spaces) in the rule; the visible width stays exact.
-			expect(strip(firstLine(sink))).toHaveLength(10)
+			expect(strip(readFirstWrite(sink))).toHaveLength(10)
 		})
 
-		it('a step position renders verbatim even when index exceeds total (caller-controlled)', () => {
+		it('renders a step position verbatim even when index exceeds total (caller-controlled)', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.step('overrun', { index: 7, total: 5 })
-			expect(firstLine(sink)).toBe('[7/5] overrun')
+			expect(readFirstWrite(sink)).toBe('[7/5] overrun')
 		})
 
-		it('line writes a multi-line payload as ONE sink write (newlines are part of the text)', () => {
+		it('writes a multi-line payload as ONE sink write via `line` (newlines are part of the text)', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.line('first\nsecond')
 			expect(sink.calls).toHaveLength(1)
-			expect(firstLine(sink)).toBe('first\nsecond')
+			expect(readFirstWrite(sink)).toBe('first\nsecond')
 		})
 
-		it('a table with a styled cell keeps every visible row the same width through the reporter', () => {
+		it('keeps every visible row the same width for a table with a styled cell through the reporter', () => {
 			const { reporter, sink } = createTestReporter()
 			reporter.table({
 				columns: [{ label: 'X' }],
 				rows: [[`${'\x1b['}31mred\x1b[0m`], ['ab']],
 			})
-			const widths = firstLine(sink)
+			const widths = readFirstWrite(sink)
 				.split('\n')
 				.map((row) => strip(row).length)
 			expect(new Set(widths).size).toBe(1)
 		})
 
-		it('status colors only through the styler — a disabled styler yields a plain icon + message', () => {
+		it('colors status only through the styler — a disabled styler yields a plain icon + message', () => {
 			// A disabled styler paints nothing, so the icon + message come through plain.
 			const { reporter, sink } = createTestReporter()
 			reporter.status('warn', 'plain warn')
-			expect(firstLine(sink)).toBe('⚠ plain warn')
-			expect(strip(firstLine(sink))).toBe('⚠ plain warn') // no escapes to strip
+			expect(readFirstWrite(sink)).toBe('⚠ plain warn')
+			expect(strip(readFirstWrite(sink))).toBe('⚠ plain warn') // no escapes to strip
 		})
 	})
 

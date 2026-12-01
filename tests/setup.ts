@@ -128,11 +128,13 @@ export class ColorFixture {
 	}
 }
 
+/** Holds a minimal retention record pairing a level and text. */
 export interface Note {
 	readonly level: 'warn' | 'error'
 	readonly text: string
 }
 
+/** Creates a renderer that returns text unchanged while recording every style handed to it. */
 export function createRecordingRenderer(): RendererInterface & {
 	readonly calls: readonly Style[]
 } {
@@ -148,18 +150,22 @@ export function createRecordingRenderer(): RendererInterface & {
 	}
 }
 
-export function base(): Styler {
+/** Creates an enabled base `Styler` backed by the default `ANSIRenderer`. */
+export function createBaseStyler(): Styler {
 	return new Styler(new ANSIRenderer(), true, EMPTY_STYLE)
 }
 
-export function frames(sink: RecordingSinkInterface): readonly string[] {
+/** Extracts each recorded sink write with its leading `\r` and trailing `\n` removed. */
+export function readFrames(sink: RecordingSinkInterface): readonly string[] {
 	return sink.calls.map(([text]) => text.replace(/^\r/, '').replace(/\n$/, ''))
 }
 
-export function note(level: Note['level'], text: string): Note {
+/** Creates a minimal {@link Note} retention fixture. */
+export function createNote(level: Note['level'], text: string): Note {
 	return { level, text }
 }
 
+/** Creates a deterministic plain-text {@link ReporterInterface} paired with a recording sink. */
 export function createTestReporter(width = 12): {
 	reporter: ReporterInterface
 	sink: ReturnType<typeof createRecordingSink>
@@ -169,20 +175,19 @@ export function createTestReporter(width = 12): {
 	return { reporter, sink }
 }
 
-export function firstLine(sink: ReturnType<typeof createRecordingSink>): string {
+/** Returns the first line recorded by a {@link RecordingSinkInterface}, or empty string when none exists. */
+export function readFirstWrite(sink: ReturnType<typeof createRecordingSink>): string {
 	return sink.calls[0]?.[0] ?? ''
 }
 
-export function bars(sink: ReturnType<typeof createRecordingSink>): readonly string[] {
-	return sink.calls.map(([text]) => text.replace(/^\r/, '').replace(/\n$/, ''))
-}
-
-export function record(
+/** Creates a {@link LogRecord} fixture defaulting `time` to `0`. */
+export function createLogRecord(
 	partial: Partial<LogRecord> & Pick<LogRecord, 'level' | 'message'>,
 ): LogRecord {
 	return { time: 0, ...partial }
 }
 
+/** Creates a deterministic plain-text {@link LoggerManager} paired with a shared recording sink. */
 export function createTestManager(level: LogLevel = 'debug'): {
 	manager: LoggerManager
 	sink: ReturnType<typeof createRecordingSink>
@@ -192,6 +197,7 @@ export function createTestManager(level: LogLevel = 'debug'): {
 	return { manager, sink }
 }
 
+/** Creates a deterministic plain-text {@link LoggerInterface} paired with a recording sink. */
 export function createTestLogger(
 	options?: Partial<{ level: LogLevel; name: string; limit: number; silent: boolean }>,
 ): { logger: LoggerInterface; sink: ReturnType<typeof createRecordingSink> } {

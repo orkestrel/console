@@ -1,7 +1,8 @@
 import type { LoggerEventMap, LogLevel, LogRecord, StylerInterface, Theme } from '@src/core'
+import { isRecord } from '@orkestrel/contract'
 import { createStyler, createTheme, Logger, strip } from '@src/core'
 import { describe, expect, it } from 'vitest'
-import { createRecorder, createRecorders } from '@orkestrel/test'
+import { createRecorder, createRecorders, requireValue } from '@orkestrel/test'
 import { createRecordingSink, createTestLogger } from '../../../setup.js'
 
 // Logger — the observable, leveled entry point into structured logging. Each call builds a
@@ -15,7 +16,7 @@ import { createRecordingSink, createTestLogger } from '../../../setup.js'
 
 describe('Logger', () => {
 	describe('the four level methods', () => {
-		it('each builds a record at its own level and writes a line', () => {
+		it('builds a record at each method level and writes a line', () => {
 			const { logger, sink } = createTestLogger()
 			logger.debug('d')
 			logger.info('i')
@@ -66,7 +67,7 @@ describe('Logger', () => {
 			expect(events.entry.count).toBe(2)
 		})
 
-		it('an error-level logger keeps only errors', () => {
+		it('keeps only errors at error level', () => {
 			const { logger, sink } = createTestLogger({ level: 'error' })
 			logger.warn('w')
 			logger.error('e')
@@ -99,7 +100,7 @@ describe('Logger', () => {
 			expect(Object.isFrozen(record)).toBe(true)
 		})
 
-		it('initial on-hooks subscribe at construction', () => {
+		it('subscribes initial on-hooks at construction', () => {
 			const received: LogRecord[] = []
 			const logger = new Logger({
 				styler: createStyler({ enabled: false }),
@@ -110,7 +111,7 @@ describe('Logger', () => {
 			expect(received.map((record) => record.message)).toEqual(['hooked'])
 		})
 
-		it('a throwing listener is isolated and routed to the error handler (never escapes)', () => {
+		it('isolates a throwing listener and routes it to the error handler (never escapes)', () => {
 			const errors = createRecorder<readonly [error: unknown, event: string]>()
 			const logger = new Logger({
 				styler: createStyler({ enabled: false }),
@@ -158,7 +159,7 @@ describe('Logger', () => {
 	})
 
 	describe('custom format', () => {
-		it('does not invoke the formatter for a record rejected by the level gate', () => {
+		it('skips the formatter for a record rejected by the level gate', () => {
 			const calls = createRecorder()
 			const logger = new Logger({
 				level: 'warn',
@@ -224,7 +225,7 @@ describe('Logger', () => {
 			expect(logger.entries().map((record) => record.message)).toEqual(['m3', 'm4', 'm5'])
 		})
 
-		it('entries() returns a copy — mutating it cannot corrupt the ring', () => {
+		it('returns a copy from `entries()` — mutating it cannot corrupt the ring', () => {
 			const { logger } = createTestLogger()
 			logger.info('one')
 			const snapshot = logger.entries()
@@ -236,7 +237,7 @@ describe('Logger', () => {
 			expect(logger.entries()).toHaveLength(1)
 		})
 
-		it('clear() empties retention but keeps the logger usable', () => {
+		it('empties retention via `clear()` while keeping the logger usable', () => {
 			const { logger } = createTestLogger()
 			logger.info('a')
 			logger.info('b')
@@ -334,17 +335,14 @@ describe('Logger', () => {
 			expect(record?.data && Object.isFrozen(record.data)).toBe(true)
 			// …but the copy is SHALLOW: nested values remain BY REFERENCE, so mutating the caller's
 			// object after logging is still observable through the retained record's nested value.
-			if (record?.data !== undefined && 'nested' in record.data) {
-				const nested = record.data.nested
-				if (nested !== null && typeof nested === 'object' && 'value' in nested) {
-					Reflect.set(nested, 'value', 'mutated')
-				}
-			}
+			const frozenData = requireValue(record?.data)
+			if (!isRecord(frozenData.nested)) throw new Error('Expected nested object in data')
+			Reflect.set(frozenData.nested, 'value', 'mutated')
 			const [after] = logger.entries()
 			expect(after?.data?.nested).toEqual({ value: 'mutated' })
 		})
 
-		it('mutating the top-level of the caller object AFTER logging does NOT affect the retained record', () => {
+		it('preserves the retained record when mutating the top-level of the caller object AFTER logging', () => {
 			const { logger } = createTestLogger()
 			const data: Record<string, unknown> = { a: 1 }
 			logger.info('m', data)
@@ -372,7 +370,7 @@ describe('Logger', () => {
 			expect(logger.entries().map((record) => record.message)).toEqual(['m2', 'm3', 'm4'])
 		})
 
-		it('a limit of 1 keeps only the most recent record', () => {
+		it('keeps only the most recent record with a limit of 1', () => {
 			const { logger } = createTestLogger({ limit: 1 })
 			logger.info('a')
 			logger.info('b')
@@ -398,7 +396,7 @@ describe('Logger', () => {
 			expect(logger.emitter.destroyed).toBe(true)
 		})
 
-		it('a level call after destroy still gates + retains (a destroyed logger is not frozen)', () => {
+		it('still gates and retains a level call after destroy (a destroyed logger is not frozen)', () => {
 			// destroy() tears down the emitter + retention, but the logger object remains usable for
 			// the level methods (the emit has no live listeners). Documents the post-destroy shape.
 			const { logger, sink } = createTestLogger()

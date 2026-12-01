@@ -15,7 +15,7 @@ import { createRecordingSink, createTestManager } from '../../../setup.js'
 
 describe('LoggerManager', () => {
 	describe('registry — mint, store, look up, count', () => {
-		it('register mints + stores a named logger, returns it, and counts it', () => {
+		it('mints, stores, and counts a named logger via `register`', () => {
 			const { manager } = createTestManager()
 			const logger = manager.register('http')
 			expect(logger.name).toBe('http')
@@ -23,12 +23,12 @@ describe('LoggerManager', () => {
 			expect(manager.logger('http')).toBe(logger)
 		})
 
-		it('logger(name) is undefined for an unknown name (lenient lookup)', () => {
+		it('returns undefined from `logger(name)` for an unknown name (lenient lookup)', () => {
 			const { manager } = createTestManager()
 			expect(manager.logger('missing')).toBeUndefined()
 		})
 
-		it('loggers() lists them in insertion order', () => {
+		it('lists registered loggers in insertion order via `loggers()`', () => {
 			const { manager } = createTestManager()
 			manager.register('a')
 			manager.register('b')
@@ -36,7 +36,7 @@ describe('LoggerManager', () => {
 			expect(manager.loggers().map((logger) => logger.name)).toEqual(['a', 'b', 'c'])
 		})
 
-		it('a re-register of the same name overwrites (last write wins)', () => {
+		it('overwrites an existing entry when re-registering the same name (last write wins)', () => {
 			const { manager } = createTestManager()
 			const first = manager.register('dup')
 			const second = manager.register('dup')
@@ -45,7 +45,7 @@ describe('LoggerManager', () => {
 			expect(manager.logger('dup')).not.toBe(first)
 		})
 
-		it('the manager defaults flow into each logger unless overridden', () => {
+		it('flows manager defaults into each logger unless overridden', () => {
 			const { manager } = createTestManager('warn')
 			const inherited = manager.register('inherits')
 			const overridden = manager.register('overrides', { level: 'debug' })
@@ -70,7 +70,7 @@ describe('LoggerManager', () => {
 			expect(strip(themed)).toMatch(/ WARN \[themed\] y$/)
 		})
 
-		it('the registry key always wins over an options.name (no key desync)', () => {
+		it('prefers the registry key over an options.name (no key desync)', () => {
 			const { manager } = createTestManager()
 			const logger = manager.register('canonical', { name: 'other' })
 			expect(logger.name).toBe('canonical')
@@ -112,7 +112,7 @@ describe('LoggerManager', () => {
 			expect(a.entries()[0]?.data).toEqual({ n: 1 })
 		})
 
-		it('each logger still gates by its own level during a fan-out', () => {
+		it('gates by each logger level during a fan-out', () => {
 			const { manager } = createTestManager('warn')
 			const quiet = manager.register('quiet') // inherits warn
 			const loud = manager.register('loud', { level: 'debug' })
@@ -122,7 +122,7 @@ describe('LoggerManager', () => {
 			expect(loud.entries().map((record) => record.message)).toEqual(['mid'])
 		})
 
-		it('all four fan-out verbs reach the loggers', () => {
+		it('forwards all four fan-out verbs to the loggers', () => {
 			const { manager } = createTestManager()
 			const logger = manager.register('a')
 			manager.debug('d')
@@ -137,7 +137,7 @@ describe('LoggerManager', () => {
 			])
 		})
 
-		it('a fan-out over an empty registry is a no-op', () => {
+		it('treats a fan-out over an empty registry as a no-op', () => {
 			const { manager } = createTestManager()
 			expect(() => manager.info('nobody')).not.toThrow()
 			expect(manager.count).toBe(0)
@@ -145,7 +145,7 @@ describe('LoggerManager', () => {
 	})
 
 	describe('removal — all, one, or a batch under one verb', () => {
-		it('remove(name) drops one and returns whether it was present', () => {
+		it('drops one logger and returns whether it was present via `remove(name)`', () => {
 			const { manager } = createTestManager()
 			manager.register('a')
 			manager.register('b')
@@ -155,7 +155,7 @@ describe('LoggerManager', () => {
 			expect(manager.logger('a')).toBeUndefined()
 		})
 
-		it('remove(names[]) drops a batch — true when any was removed', () => {
+		it('drops a batch and returns true when any was removed via `remove(names[])`', () => {
 			const { manager } = createTestManager()
 			manager.register('a')
 			manager.register('b')
@@ -166,7 +166,7 @@ describe('LoggerManager', () => {
 			expect(manager.remove(['x', 'y'])).toBe(false)
 		})
 
-		it('remove() clears ALL (returns void)', () => {
+		it('clears all loggers and returns void via `remove()`', () => {
 			const { manager } = createTestManager()
 			manager.register('a')
 			manager.register('b')
@@ -174,7 +174,7 @@ describe('LoggerManager', () => {
 			expect(manager.count).toBe(0)
 		})
 
-		it('remove() with no argument empties the registry', () => {
+		it('empties the registry via `remove()` with no argument', () => {
 			const { manager } = createTestManager()
 			manager.register('a')
 			manager.remove()
@@ -184,7 +184,7 @@ describe('LoggerManager', () => {
 	})
 
 	describe('overwrite + removal interplay', () => {
-		it('a re-register overwrites so fan-out reaches ONLY the new logger, not the old', () => {
+		it('overwrites on re-register so fan-out reaches only the new logger, not the old', () => {
 			const { manager } = createTestManager()
 			const first = manager.register('dup')
 			const second = manager.register('dup') // overwrites
@@ -194,7 +194,7 @@ describe('LoggerManager', () => {
 			expect(first.entries()).toHaveLength(0)
 		})
 
-		it('removing one name leaves the others registered and reachable by fan-out', () => {
+		it('leaves the others registered and reachable by fan-out after removing one name', () => {
 			const { manager } = createTestManager()
 			const a = manager.register('a')
 			const b = manager.register('b')
@@ -205,7 +205,7 @@ describe('LoggerManager', () => {
 			expect(b.entries().map((record) => record.message)).toEqual(['after removal'])
 		})
 
-		it('remove(name) does not destroy the returned logger — a held reference keeps working', () => {
+		it('leaves the returned logger working after `remove(name)` (a held reference keeps working)', () => {
 			const { manager } = createTestManager()
 			const logger = manager.register('a')
 			manager.remove('a')
@@ -215,14 +215,14 @@ describe('LoggerManager', () => {
 			expect(logger.emitter.destroyed).toBe(false)
 		})
 
-		it('remove([]) of an empty list removes nothing and returns true (every member succeeded)', () => {
+		it('removes nothing and returns true for an empty list via `remove([])`', () => {
 			const { manager } = createTestManager()
 			manager.register('a')
 			expect(manager.remove([])).toBe(true)
 			expect(manager.count).toBe(1)
 		})
 
-		it('remove([names]) returns false when any name was absent, still removing the present ones', () => {
+		it('returns false when any name was absent while removing present ones via `remove([names])`', () => {
 			const { manager } = createTestManager()
 			manager.register('a')
 			expect(manager.remove(['a', 'absent'])).toBe(false) // one absent ⇒ the batch did not succeed

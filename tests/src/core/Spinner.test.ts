@@ -2,7 +2,7 @@ import type { SpinnerEventMap } from '@src/core'
 import { createStyler, createTheme, DEFAULT_THEME, SPINNER_FRAMES, Spinner, strip } from '@src/core'
 import { describe, expect, it } from 'vitest'
 import { createRecorder, createRecorders, waitForCondition, waitForDelay } from '@orkestrel/test'
-import { createRecordingSink, normalizeVisible, frames } from '../../setup.js'
+import { createRecordingSink, normalizeVisible, readFrames } from '../../setup.js'
 
 // Spinner — the self-driving, observable activity spinner. start() arms a setInterval that advances
 // a glyph cycle, writing each `\r` + frame line to its sink and emitting it on `frame`; succeed/fail
@@ -61,7 +61,7 @@ describe('Spinner', () => {
 			spinner.tick()
 			spinner.tick() // wraps to 'a'
 
-			expect(frames(sink)).toEqual(['a x', 'b x', 'c x', 'a x'])
+			expect(readFrames(sink)).toEqual(['a x', 'b x', 'c x', 'a x'])
 		})
 
 		it('renders a bare glyph (no trailing space) when the message is empty', () => {
@@ -70,7 +70,7 @@ describe('Spinner', () => {
 
 			spinner.tick()
 
-			expect(frames(sink)).toEqual(['*'])
+			expect(readFrames(sink)).toEqual(['*'])
 		})
 
 		it('colors the glyph through the styler (asserted by stripping ANSI)', () => {
@@ -116,7 +116,7 @@ describe('Spinner', () => {
 			expect(spinner.message).toBe('second')
 			spinner.tick()
 
-			expect(frames(sink)).toEqual(['* second'])
+			expect(readFrames(sink)).toEqual(['* second'])
 		})
 
 		it('re-renders immediately (without advancing the frame) when active', async () => {
@@ -134,14 +134,14 @@ describe('Spinner', () => {
 			spinner.stop()
 
 			// start → 'x a' (index advanced to y), update re-renders current glyph (y) with new message.
-			expect(frames(sink)).toEqual(['x a', 'y b'])
+			expect(readFrames(sink)).toEqual(['x a', 'y b'])
 
 			// Leak guard — a surviving interval would paint several more frames across this window.
 			await waitForDelay(SETTLE)
-			expect(frames(sink)).toEqual(['x a', 'y b'])
+			expect(readFrames(sink)).toEqual(['x a', 'y b'])
 		})
 
-		it('does not write on update when inactive (no timer running)', () => {
+		it('skips writing on update when inactive (no timer running)', () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ message: 'a', sink, styler: PLAIN })
 			spinner.update('b')
@@ -176,7 +176,7 @@ describe('Spinner', () => {
 			})
 
 			spinner.start() // immediate first frame: 'a m'
-			expect(frames(sink)).toEqual(['a m'])
+			expect(readFrames(sink)).toEqual(['a m'])
 
 			// The host clock decides how many further frames land before stop(), so the assertion pins
 			// the property that must hold at every length: each frame is the next glyph in the cycle.
@@ -186,7 +186,7 @@ describe('Spinner', () => {
 			})
 			spinner.stop()
 
-			const painted = frames(sink)
+			const painted = readFrames(sink)
 			expect(painted.length).toBeGreaterThanOrEqual(3)
 			const cycle = ['a m', 'b m', 'c m']
 			expect(painted).toEqual(painted.map((_line, index) => cycle[index % cycle.length]))
@@ -196,7 +196,7 @@ describe('Spinner', () => {
 			expect(sink.calls.length).toBe(stopped)
 		})
 
-		it('stop() clears the timer and leaves the line — no further frames fire', async () => {
+		it('clears the timer via `stop()` and leaves the line — no further frames fire', async () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ frames: ['a', 'b'], interval: PERIOD, sink, styler: PLAIN })
 
@@ -213,7 +213,7 @@ describe('Spinner', () => {
 			expect(sink.calls.length).toBe(after)
 		})
 
-		it('start() is idempotent — a second start does not arm a second timer', async () => {
+		it('keeps `start()` idempotent — a second start does not arm a second timer', async () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ frames: ['a'], interval: PERIOD, sink, styler: PLAIN })
 
@@ -234,7 +234,7 @@ describe('Spinner', () => {
 			expect(sink.calls.length).toBe(after)
 		})
 
-		it('stop() while inactive is a safe no-op', () => {
+		it('treats `stop()` while inactive as a safe no-op', () => {
 			const spinner = new Spinner({ sink: createRecordingSink() })
 			expect(() => spinner.stop()).not.toThrow()
 			expect(spinner.active).toBe(false)
@@ -242,7 +242,7 @@ describe('Spinner', () => {
 	})
 
 	describe('succeed / fail — the final outcome line, timer always cleared', () => {
-		it('succeed() stops the timer and writes ✔ + message + newline', async () => {
+		it('stops the timer via `succeed()` and writes ✔ + message + newline', async () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({
 				message: 'work',
@@ -267,7 +267,7 @@ describe('Spinner', () => {
 			expect(sink.calls.at(-1)).toEqual(['\r✔ done\n', undefined])
 		})
 
-		it('fail() stops the timer and writes ✖ + message + newline to the error stream', async () => {
+		it('stops the timer via `fail()` and writes ✖ + message + newline to the error stream', async () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ frames: ['*'], interval: PERIOD, sink, styler: PLAIN })
 
@@ -283,22 +283,22 @@ describe('Spinner', () => {
 			expect(sink.calls.at(-1)).toEqual(['\r✖ broke\n', 'error'])
 		})
 
-		it('succeed() with no argument reuses the current message', () => {
+		it('reuses the current message when `succeed()` is called with no argument', () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ message: 'kept', frames: ['*'], sink, styler: PLAIN })
 			spinner.succeed()
 			expect(sink.calls.at(-1)).toEqual(['\r✔ kept\n', undefined])
 		})
 
-		it('succeed() on a never-started spinner still writes the final line (and arms no timer)', async () => {
+		it('still writes the final line via `succeed()` on a never-started spinner (and arms no timer)', async () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ message: 'x', interval: PERIOD, sink, styler: PLAIN })
 			spinner.succeed('ok')
-			expect(frames(sink)).toEqual(['✔ ok'])
+			expect(readFrames(sink)).toEqual(['✔ ok'])
 
 			// Nothing armed a timer, so the window adds no frame.
 			await waitForDelay(SETTLE)
-			expect(frames(sink)).toEqual(['✔ ok'])
+			expect(readFrames(sink)).toEqual(['✔ ok'])
 		})
 
 		it('colors the icon + message through the styler (asserted by stripping ANSI)', () => {
@@ -385,7 +385,7 @@ describe('Spinner', () => {
 			expect(events.frame.count).toBe(painted) // leak guard — nothing is still painting
 		})
 
-		it('succeed emits stop exactly once (the timer transition), then the final frame', async () => {
+		it('emits stop exactly once on succeed (the timer transition), then the final frame', async () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ frames: ['a'], interval: PERIOD, sink, styler: PLAIN })
 			const events = createRecorders<SpinnerEventMap, 'start' | 'stop' | 'frame'>(spinner.emitter, [
@@ -405,7 +405,7 @@ describe('Spinner', () => {
 			expect(events.frame.calls.map(([line]) => line)).toEqual(['a', '✔ ok']) // leak guard
 		})
 
-		it('initial on-hooks subscribe at construction', () => {
+		it('subscribes initial on-hooks at construction', () => {
 			const received: string[] = []
 			const spinner = new Spinner({
 				frames: ['*'],
@@ -417,7 +417,7 @@ describe('Spinner', () => {
 			expect(received).toEqual(['*'])
 		})
 
-		it('a throwing frame listener is isolated and routed to the error handler', () => {
+		it('isolates a throwing frame listener and routes it to the error handler', () => {
 			const errors = createRecorder<readonly [error: unknown, event: string]>()
 			const spinner = new Spinner({
 				frames: ['*'],
@@ -436,7 +436,7 @@ describe('Spinner', () => {
 	})
 
 	describe('operations after stop are safe — no timer, no surprise re-arm', () => {
-		it('tick() after stop() still renders a frame but arms NO timer (manual advance only)', async () => {
+		it('renders a frame via `tick()` after `stop()` without re-arming a timer (manual advance only)', async () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ frames: ['a', 'b'], interval: PERIOD, sink, styler: PLAIN })
 			spinner.start()
@@ -453,7 +453,7 @@ describe('Spinner', () => {
 			expect(sink.calls.length).toBe(stopped + 1) // still no timer
 		})
 
-		it('update() after stop() changes the message but writes nothing (inactive ⇒ no paint)', () => {
+		it('changes the message via `update()` after `stop()` without writing (inactive ⇒ no paint)', () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ message: 'a', frames: ['*'], sink, styler: PLAIN })
 			spinner.start()
@@ -464,7 +464,7 @@ describe('Spinner', () => {
 			expect(sink.calls.length).toBe(before) // no write while inactive
 		})
 
-		it('a second succeed() after stop writes another final line and arms no timer', async () => {
+		it('writes another final line via a second `succeed()` after stop without arming a timer', async () => {
 			// succeed()/fail() are NOT idempotent: each commits a fresh final line (stop() inside is the
 			// no-op part). Documents that calling succeed twice writes two lines (the timer stays cleared).
 			const sink = createRecordingSink()
@@ -480,7 +480,7 @@ describe('Spinner', () => {
 			expect(sink.calls.length).toBe(afterFirst + 1) // leak guard
 		})
 
-		it('fail() after succeed() commits a failure line to the error stream (no timer leak)', async () => {
+		it('commits a failure line to the error stream via `fail()` after `succeed()` (no timer leak)', async () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ frames: ['*'], interval: PERIOD, sink, styler: PLAIN })
 			spinner.start()
@@ -523,7 +523,7 @@ describe('Spinner', () => {
 			expect(sink.calls.length).toBe(after)
 		})
 
-		it('destroy() on a never-started spinner is a safe no-op', () => {
+		it('treats `destroy()` on a never-started spinner as a safe no-op', () => {
 			const spinner = new Spinner({ frames: ['a'], sink: createRecordingSink(), styler: PLAIN })
 			expect(() => spinner.destroy()).not.toThrow()
 			expect(spinner.active).toBe(false)
@@ -532,26 +532,26 @@ describe('Spinner', () => {
 	})
 
 	describe('empty frame set — defensive (no crash on a degenerate cycle)', () => {
-		it('a single-frame set repeats that frame on every tick (no wrap drift)', () => {
+		it('repeats a single-frame set on every tick (no wrap drift)', () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ frames: ['x'], message: 'm', sink, styler: PLAIN })
 			spinner.tick()
 			spinner.tick()
-			expect(frames(sink)).toEqual(['x m', 'x m'])
+			expect(readFrames(sink)).toEqual(['x m', 'x m'])
 		})
 
-		it('an explicitly-empty frames array falls back to the default cycle (no div-by-zero NaN)', () => {
+		it('falls back to the default cycle for an explicitly-empty frames array (no div-by-zero NaN)', () => {
 			const sink = createRecordingSink()
 			const spinner = new Spinner({ frames: [], message: 'm', sink, styler: PLAIN })
 			expect(() => spinner.tick()).not.toThrow()
-			const [line] = frames(sink)
+			const [line] = readFrames(sink)
 			expect(line).not.toContain('NaN')
 			expect(line).toBe(`${SPINNER_FRAMES[0]} m`)
 			// It cycles through the full default set, not a degenerate one-frame loop.
-			for (const index of SPINNER_FRAMES.keys()) {
-				if (index > 0) spinner.tick()
+			for (const _ of SPINNER_FRAMES.slice(1)) {
+				spinner.tick()
 			}
-			const all = frames(sink)
+			const all = readFrames(sink)
 			expect(all).toHaveLength(SPINNER_FRAMES.length)
 			expect(all.every((text) => !text.includes('NaN'))).toBe(true)
 		})

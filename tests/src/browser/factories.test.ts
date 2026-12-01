@@ -249,7 +249,7 @@ describe('createBrowserSink', () => {
 		expect(swap.log.calls).toEqual([['%cdone ✅ 日本語', `color:${COLOR_HEX.green}`]])
 	})
 
-	it('a leading \\r on an empty payload writes a bare empty line (no throw)', () => {
+	it('writes a bare empty line for a leading \\r on an empty payload (no throw)', () => {
 		const swap = captureConsole()
 		onTestFinished(swap.restore)
 		const sink = createBrowserSink()
@@ -257,7 +257,7 @@ describe('createBrowserSink', () => {
 		expect(swap.log.calls).toEqual([['']])
 	})
 
-	it('each write is independent — sequential writes do not bleed accumulated style', () => {
+	it('isolates sequential writes so accumulated style never bleeds', () => {
 		const swap = captureConsole()
 		onTestFinished(swap.restore)
 		const sink = createBrowserSink()

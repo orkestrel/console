@@ -36,7 +36,7 @@ describe('Capture', () => {
 			expect(capture.active).toBe(false)
 		})
 
-		it('start() replaces the configured console methods; stop() restores the originals', () => {
+		it('replaces the configured console methods on `start()` and restores the originals on `stop()`', () => {
 			const before = { log: console.log, warn: console.warn }
 			const capture = new Capture({ levels: ['log', 'warn'] })
 			capture.start()
@@ -57,7 +57,7 @@ describe('Capture', () => {
 			capture.stop()
 		})
 
-		it('stop() while inactive is a safe no-op', () => {
+		it('leaves `stop()` as a safe no-op while inactive', () => {
 			const capture = new Capture()
 			expect(() => capture.stop()).not.toThrow()
 			expect(capture.active).toBe(false)
@@ -82,7 +82,7 @@ describe('Capture', () => {
 			expect(Object.isFrozen(message)).toBe(true)
 		})
 
-		it('does NOT mirror by default — the real console method is not called', () => {
+		it('swallows output by default without mirroring — the real console method is not called', () => {
 			const seen = createRecorder<readonly unknown[]>()
 			console.log = seen.handler
 			const capture = new Capture({ levels: ['log'] }) // mirror defaults to false
@@ -113,7 +113,7 @@ describe('Capture', () => {
 			expect(capture.messages('log').map((m) => m.text)).toEqual(['a'])
 		})
 
-		it('messages(level) for a captured-but-empty level is an empty list; for an unconfigured level too', () => {
+		it('returns an empty list from `messages(level)` for a captured-but-empty or unconfigured level', () => {
 			const capture = new Capture({ levels: ['log'] })
 			capture.start()
 			console.log('only')
@@ -134,7 +134,7 @@ describe('Capture', () => {
 			expect(capture.messages('debug').map((m) => m.text)).toEqual(['d'])
 		})
 
-		it('does NOT intercept after stop() — later console calls pass through untouched', () => {
+		it('leaves later console calls untouched after `stop()`', () => {
 			const capture = new Capture({ levels: ['log'] })
 			capture.start()
 			console.log('during')
@@ -143,7 +143,7 @@ describe('Capture', () => {
 			expect(capture.messages().map((m) => m.text)).toEqual(['during'])
 		})
 
-		it('messages() / messages(level) return copies — mutating them cannot corrupt the buffers', () => {
+		it('returns copies from `messages()` and `messages(level)` — mutating them cannot corrupt the buffers', () => {
 			const capture = new Capture()
 			capture.start()
 			console.log('x')
@@ -190,7 +190,7 @@ describe('Capture', () => {
 			expect(events.stop.count).toBe(1)
 		})
 
-		it('initial on-hooks subscribe at construction', () => {
+		it('subscribes initial on-hooks at construction', () => {
 			const received: CapturedMessage[] = []
 			const capture = new Capture({ on: { capture: (message) => received.push(message) } })
 			capture.start()
@@ -199,7 +199,7 @@ describe('Capture', () => {
 			expect(received.map((m) => m.text)).toEqual(['hooked'])
 		})
 
-		it('a throwing capture listener is isolated and routed to the error handler (never escapes the console call)', () => {
+		it('isolates a throwing capture listener and routes it to the error handler (never escapes the console call)', () => {
 			const errors = createRecorder<readonly [error: unknown, event: string]>()
 			const capture = new Capture({ levels: ['log'], error: errors.handler })
 			capture.start()
@@ -215,7 +215,7 @@ describe('Capture', () => {
 			expect(capture.messages().map((m) => m.text)).toEqual(['safe'])
 		})
 
-		it('a throwing sink is swallowed — the underlying console call never throws, message still buffered/emitted', () => {
+		it('swallows a throwing sink — the underlying console call never throws, message still buffered/emitted', () => {
 			const throwingSink = {
 				write: createFailure(new Error('sink exploded')),
 			}
@@ -276,7 +276,7 @@ describe('Capture', () => {
 			])
 		})
 
-		it('mirror and sink fan out together', () => {
+		it('fans out mirror and sink together', () => {
 			const seen = createRecorder<readonly unknown[]>()
 			console.error = seen.handler
 			const sink = createRecordingSink()
@@ -328,7 +328,7 @@ describe('Capture', () => {
 	})
 
 	describe('idempotent start — never double-patches', () => {
-		it('a second start() does not re-snapshot (the first original survives an intervening patch)', () => {
+		it('ignores a second start() without re-snapshotting (the first original survives an intervening patch)', () => {
 			const original = console.log
 			const capture = new Capture({ levels: ['log'] })
 			capture.start()
@@ -419,7 +419,7 @@ describe('Capture', () => {
 	})
 
 	describe('clear after stop — buffers emptied, no interception to keep', () => {
-		it('clear() while inactive empties the buffers and leaves active false', () => {
+		it('empties the buffers via `clear()` while inactive and leaves active false', () => {
 			const capture = new Capture({ levels: ['log'] })
 			capture.start()
 			console.log('x')
@@ -452,7 +452,7 @@ describe('Capture', () => {
 			expect(capture.active).toBe(false)
 		})
 
-		it('destroy() on a never-started capture is a safe no-op', () => {
+		it('treats `destroy()` on a never-started capture as a safe no-op', () => {
 			const capture = new Capture({ levels: ['log'] })
 			expect(() => capture.destroy()).not.toThrow()
 			expect(capture.active).toBe(false)
@@ -461,7 +461,7 @@ describe('Capture', () => {
 	})
 
 	describe('the no-capture-loop principle — does NOT recapture our own sink output', () => {
-		it('a Logger created before the Capture writes through the snapshot console and is not captured', () => {
+		it('writes through the snapshot console without recapture for a Logger created before the Capture', () => {
 			// The headline interplay (C-b ⇄ C-d): the default console sink snapshots `console` at
 			// creation, so a Capture installed AFTERWARD catches third-party `console.*` but never the
 			// logger's own writes.

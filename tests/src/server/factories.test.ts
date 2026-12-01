@@ -106,7 +106,7 @@ describe('createServerSink — construction-time styled facts', () => {
 		expect(err.writes.calls).toEqual([[`${STYLED}\n`]])
 	})
 
-	it('a \\r-prefixed redraw frame carries its own line endings — never gets a trailing newline appended', () => {
+	it('preserves line endings on a \\r-prefixed redraw frame — never appends a trailing newline', () => {
 		const out = createStreamTarget({ isTTY: true })
 		const sink = createServerSink({
 			stdout: out.target,
@@ -120,7 +120,7 @@ describe('createServerSink — construction-time styled facts', () => {
 		expect(out.writes.calls).toEqual([first, second])
 	})
 
-	it('two consecutive line-oriented writes stay newline-separated, never concatenated', () => {
+	it('separates two consecutive line-oriented writes by newlines, never concatenated', () => {
 		const out = createStreamTarget({ isTTY: false })
 		const sink = createServerSink({
 			stdout: out.target,
@@ -145,7 +145,7 @@ describe('createServerSink — C0 control stripping', () => {
 		expect(out.writes.calls).toEqual([['bellnulltab\ttext\n']])
 	})
 
-	it('does not strip C0 controls when styled is true', () => {
+	it('preserves C0 controls when styled is true', () => {
 		const out = createStreamTarget({ isTTY: true })
 		const sink = createServerSink({
 			stdout: out.target,
@@ -158,7 +158,7 @@ describe('createServerSink — C0 control stripping', () => {
 })
 
 describe('createServerSink — through Logger / Reporter (integration, F2 newline contract)', () => {
-	it('a Logger write ends with exactly one trailing newline', () => {
+	it('appends exactly one trailing newline to a Logger write', () => {
 		const out = createStreamTarget({ isTTY: false })
 		const sink = createServerSink({
 			stdout: out.target,
@@ -175,7 +175,7 @@ describe('createServerSink — through Logger / Reporter (integration, F2 newlin
 		expect(line.endsWith('\n\n')).toBe(false)
 	})
 
-	it('Reporter.blank() writes a real blank line (a bare newline)', () => {
+	it('writes a real blank line (a bare newline) from Reporter.blank()', () => {
 		const out = createStreamTarget({ isTTY: false })
 		const sink = createServerSink({
 			stdout: out.target,
@@ -187,7 +187,7 @@ describe('createServerSink — through Logger / Reporter (integration, F2 newlin
 		expect(out.writes.calls).toEqual([['\n']])
 	})
 
-	it('two logger.info calls produce two newline-separated lines, not one concatenated write', () => {
+	it('separates two logger.info calls into two newline-separated lines, not one concatenated write', () => {
 		const out = createStreamTarget({ isTTY: false })
 		const sink = createServerSink({
 			stdout: out.target,
@@ -271,7 +271,7 @@ describe('createServerSink — stable construction facts', () => {
 		expect(writes.calls).toEqual([[`${STYLED}\n`], [`${STYLED}\n`]])
 	})
 
-	it('styled:false strips a write-only target with no isTTY fact', () => {
+	it('strips a write-only target with no isTTY fact when styled is false', () => {
 		const writes = createRecorder<readonly [text: string]>()
 		const sink = createServerSink({
 			stdout: {

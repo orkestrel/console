@@ -8,9 +8,10 @@ describe('inferStyled', () => {
 		for (const force of [undefined, '0', '1']) {
 			for (const noColor of [undefined, '', '1']) {
 				for (const tty of [true, false, undefined]) {
-					const environment: Record<string, string | undefined> = {}
-					if (force !== undefined) environment.FORCE_COLOR = force
-					if (noColor !== undefined) environment.NO_COLOR = noColor
+					const environment: Record<string, string | undefined> = {
+						...(force === undefined ? {} : { FORCE_COLOR: force }),
+						...(noColor === undefined ? {} : { NO_COLOR: noColor }),
+					}
 					const target = {
 						write: createStreamTarget().target.write,
 						...(tty === undefined ? {} : { isTTY: tty }),
@@ -117,7 +118,7 @@ describe('decodeChunk', () => {
 		expect(decodeChunk(Buffer.from('hi', 'utf8'), 'UTF8')).toBe('hi')
 	})
 
-	it('IGNORES the encoding argument for a bare Uint8Array (always utf-8 through TextDecoder)', () => {
+	it('ignores the encoding argument for a bare Uint8Array (always utf-8 through TextDecoder)', () => {
 		// Only a Buffer routes encoding through toString; a plain Uint8Array decodes utf-8 regardless,
 		// so an unrecognized / non-utf8 encoding cannot change a Uint8Array decode.
 		expect(decodeChunk(new Uint8Array([104, 105]), 'hex')).toBe('hi')
