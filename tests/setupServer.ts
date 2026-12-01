@@ -5,12 +5,12 @@
 
 import type { Progress, Spinner } from '@src/core'
 import type { StreamTargetInterface } from '@src/server'
-import type { Matrix, MatrixSubject, MatrixValue, RecorderInterface } from '@orkestrel/test'
+import type { RecorderInterface } from '@orkestrel/test'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { collectMatrixSamples, createRecorder, readMatrixCheck, resolveRoot } from '@orkestrel/test'
+import { createRecorder, resolveRoot } from '@orkestrel/test'
 
 // Absolute path to the repository root. `resolveRoot` resolves this file's own URL to the
 // directory one above `tests/`; the readers below take a path string, so it is converted once here.
@@ -220,115 +220,6 @@ export function runNodeScript(
 		status: result.status,
 		output: `${result.stdout}${result.stderr}`,
 	}
-}
-
-/** Filters a matrix to rows targeting one named surface check. */
-export function selectMatrixSurface(matrix: Matrix, surface: string): Matrix {
-	return {
-		...matrix,
-		rows: matrix.rows.filter((row) =>
-			row.checks.some(
-				(check) =>
-					check.field === 'surface' && check.comparison === 'equals' && check.value === surface,
-			),
-		),
-	}
-}
-
-/** Returns a matrix copy with the named rule row removed. */
-export function dropMatrixRow(matrix: Matrix, id: string): Matrix {
-	return {
-		...matrix,
-		rows: matrix.rows.filter((row) => row.id !== id),
-	}
-}
-
-/** Replaces one outcome key's value on the named rule row. */
-export function replaceMatrixOutcome(
-	matrix: Matrix,
-	id: string,
-	key: string,
-	value: MatrixValue,
-): Matrix {
-	return {
-		...matrix,
-		rows: matrix.rows.map((row) => {
-			if (row.id !== id) return row
-			const hasKey = row.outcomes.some((outcome) => outcome.key === key)
-			const outcomes = hasKey
-				? row.outcomes.map((outcome) => (outcome.key === key ? { key, value } : outcome))
-				: [...row.outcomes, { key, value }]
-			return { ...row, outcomes }
-		}),
-	}
-}
-
-/** Sets or clears the `today` outcome override on the named rule row. */
-export function replaceMatrixToday(
-	matrix: Matrix,
-	id: string,
-	today: MatrixValue | undefined,
-): Matrix {
-	return {
-		...matrix,
-		rows: matrix.rows.map((row) => {
-			if (row.id !== id) return row
-			const { today: _omitted, ...rest } = row
-			return today === undefined ? rest : { ...rest, today }
-		}),
-	}
-}
-
-/** Replaces the `why` rationale prose on the named rule row. */
-export function replaceMatrixWhy(matrix: Matrix, id: string, why: string): Matrix {
-	return {
-		...matrix,
-		rows: matrix.rows.map((row) => (row.id === id ? { ...row, why } : row)),
-	}
-}
-
-/** Appends a cloned rule row that disagrees on one outcome key for conflict testing. */
-export function appendMatrixConflict(
-	matrix: Matrix,
-	id: string,
-	key: string,
-	value: MatrixValue,
-	duplicateId = `${matrix.scope}-${String(matrix.rows.length + 1)}`,
-): Matrix {
-	const source = matrix.rows.find((row) => row.id === id)
-	if (source === undefined) {
-		throw new Error(`Cannot append conflict: unknown matrix row ${id}`)
-	}
-	const hasKey = source.outcomes.some((outcome) => outcome.key === key)
-	const outcomes = hasKey
-		? source.outcomes.map((outcome) => (outcome.key === key ? { key, value } : outcome))
-		: [...source.outcomes, { key, value }]
-	return {
-		...matrix,
-		rows: [
-			...matrix.rows,
-			{
-				...source,
-				id: duplicateId,
-				outcomes,
-			},
-		],
-	}
-}
-
-/** Builds one representative subject per row covering every active rule in the matrix. */
-export function buildMatrixSubjects(matrix: Matrix): readonly MatrixSubject[] {
-	return matrix.rows.map((row) => {
-		const fields = [...new Set(row.checks.map((check) => check.field))]
-		const entries = fields.flatMap((field) => {
-			const checks = row.checks.filter((check) => check.field === field)
-			const sample = collectMatrixSamples(checks).find((candidate) =>
-				checks.every((check) => readMatrixCheck(check, { [field]: candidate }) === 'met'),
-			)
-			return sample === undefined ? [] : ([[field, sample]] as const)
-		})
-		return Object.fromEntries(entries)
-	})
 }
 
 /** Transitions a {@link Progress} fixture into the requested initial matrix state. */

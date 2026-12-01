@@ -1,4 +1,4 @@
-import { createRecorder, parseMatrix } from '@orkestrel/test'
+import { createRecorder } from '@orkestrel/test'
 import { Progress, Spinner } from '@src/core'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,23 +6,16 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createRecordingSink } from './setup.js'
 import {
-	appendMatrixConflict,
 	applyProgressEvent,
 	applySpinnerEvent,
 	arrangeProgressState,
-	buildMatrixSubjects,
 	CONSOLE_ERROR_BRAND_SOURCE,
 	createOverloadProbe,
 	createStreamTarget,
 	createWriteProbe,
-	dropMatrixRow,
 	fileExists,
 	readRepoFile,
-	replaceMatrixOutcome,
-	replaceMatrixToday,
-	replaceMatrixWhy,
 	runNodeScript,
-	selectMatrixSurface,
 	StreamFixture,
 	WORKSPACE_ROOT,
 } from './setupServer.js'
@@ -161,86 +154,6 @@ describe('runNodeScript', () => {
 		} finally {
 			rmSync(scratch, { force: true, recursive: true })
 		}
-	})
-})
-
-describe('matrix helpers', () => {
-	const sampleMatrix = parseMatrix(
-		'demo',
-		[
-			'# Demo',
-			'',
-			'Which rule applies?',
-			'',
-			'## Reading',
-			'',
-			'- One row per combination.',
-			'',
-			'## Axes',
-			'',
-			'| column  | part      | from             |',
-			'| ------- | --------- | ---------------- |',
-			'| surface | condition | alpha or beta    |',
-			'| flag    | condition | true or false    |',
-			'| result  | outcome   | ok or fail       |',
-			'',
-			'## Rules',
-			'',
-			'| id     | surface | flag  | result | why        | state | today |',
-			'| ------ | ------- | ----- | ------ | ---------- | ----- | ----- |',
-			'| demo-1 | alpha   | true  | ok     | Alpha ok.  | holds |       |',
-			'| demo-2 | beta    | false | fail   | Beta fail. | holds |       |',
-		].join('\n'),
-	)
-
-	it('filters rows to one surface via selectMatrixSurface', () => {
-		const onlyAlpha = selectMatrixSurface(sampleMatrix, 'alpha')
-		expect(onlyAlpha.rows.map((row) => row.id)).toStrictEqual(['demo-1'])
-	})
-
-	it('removes one row via dropMatrixRow without mutating the source', () => {
-		const dropped = dropMatrixRow(sampleMatrix, 'demo-1')
-		expect(dropped.rows.map((row) => row.id)).toStrictEqual(['demo-2'])
-		expect(sampleMatrix.rows).toHaveLength(2)
-	})
-
-	it('replaces an existing or missing outcome via replaceMatrixOutcome', () => {
-		const updated = replaceMatrixOutcome(sampleMatrix, 'demo-1', 'result', 'fail')
-		expect(updated.rows[0]?.outcomes).toStrictEqual([{ key: 'result', value: 'fail' }])
-		const added = replaceMatrixOutcome(sampleMatrix, 'demo-1', 'extra', 'yes')
-		expect(added.rows[0]?.outcomes).toStrictEqual([
-			{ key: 'result', value: 'ok' },
-			{ key: 'extra', value: 'yes' },
-		])
-	})
-
-	it('updates or clears the today field via replaceMatrixToday', () => {
-		const withToday = replaceMatrixToday(sampleMatrix, 'demo-1', 'pending')
-		expect(withToday.rows[0]?.today).toBe('pending')
-		const cleared = replaceMatrixToday(withToday, 'demo-1', undefined)
-		expect(cleared.rows[0]?.today).toBeUndefined()
-	})
-
-	it('updates row prose via replaceMatrixWhy', () => {
-		const edited = replaceMatrixWhy(sampleMatrix, 'demo-2', 'Updated rationale.')
-		expect(edited.rows[1]?.why).toBe('Updated rationale.')
-	})
-
-	it('appends a conflicting row via appendMatrixConflict and throws on missing source id', () => {
-		const conflicted = appendMatrixConflict(sampleMatrix, 'demo-1', 'result', 'fail')
-		expect(conflicted.rows).toHaveLength(3)
-		expect(conflicted.rows[2]?.id).toBe('demo-3')
-		expect(conflicted.rows[2]?.outcomes).toStrictEqual([{ key: 'result', value: 'fail' }])
-		expect(() => appendMatrixConflict(sampleMatrix, 'demo-999', 'result', 'fail')).toThrow(
-			/unknown matrix row/i,
-		)
-	})
-
-	it('synthesizes one matching subject per row via buildMatrixSubjects', () => {
-		expect(buildMatrixSubjects(sampleMatrix)).toStrictEqual([
-			{ surface: 'alpha', flag: true },
-			{ surface: 'beta', flag: false },
-		])
 	})
 })
 

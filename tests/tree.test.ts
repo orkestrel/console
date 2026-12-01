@@ -24,8 +24,15 @@ import {
 } from '@src/core'
 import { ProcessCapture, STREAM_LEVEL_MAP, STREAM_LEVELS, inferStyled } from '@src/server'
 import {
+	appendMatrixConflict,
+	buildMatrixSubjects,
 	createRecorder,
+	dropMatrixRow,
 	executeScenarios,
+	filterMatrixRows,
+	replaceMatrixOutcome,
+	replaceMatrixRow,
+	replaceMatrixWhy,
 	scanMatrix,
 	scanMatrixCases,
 	scanMatrixIdle,
@@ -41,16 +48,9 @@ import { createNote, createRecordingSink } from './setup.js'
 import {
 	StreamFixture,
 	WORKSPACE_ROOT,
-	appendMatrixConflict,
 	applyProgressEvent,
 	applySpinnerEvent,
 	arrangeProgressState,
-	buildMatrixSubjects,
-	dropMatrixRow,
-	replaceMatrixOutcome,
-	replaceMatrixToday,
-	replaceMatrixWhy,
-	selectMatrixSurface,
 } from './setupServer.js'
 
 type ProgressState = 'active' | 'succeeded' | 'failed'
@@ -76,6 +76,43 @@ const SPINNER_EVENTS: readonly SpinnerEvent[] = Object.freeze([
 ])
 
 const CONSOLE_MATRIX = readMatrix(`${WORKSPACE_ROOT}/tests/fixtures/matrices`, 'console')
+
+const PROGRESS_MATRIX = filterMatrixRows(CONSOLE_MATRIX, (row) =>
+	row.checks.some(
+		(check) =>
+			check.field === 'surface' && check.comparison === 'equals' && check.value === 'progress',
+	),
+)
+const CAPTURE_MATRIX = filterMatrixRows(CONSOLE_MATRIX, (row) =>
+	row.checks.some(
+		(check) =>
+			check.field === 'surface' && check.comparison === 'equals' && check.value === 'capture',
+	),
+)
+const SPINNER_MATRIX = filterMatrixRows(CONSOLE_MATRIX, (row) =>
+	row.checks.some(
+		(check) =>
+			check.field === 'surface' && check.comparison === 'equals' && check.value === 'spinner',
+	),
+)
+const LOGGER_MATRIX = filterMatrixRows(CONSOLE_MATRIX, (row) =>
+	row.checks.some(
+		(check) =>
+			check.field === 'surface' && check.comparison === 'equals' && check.value === 'logger',
+	),
+)
+const REPORTER_MATRIX = filterMatrixRows(CONSOLE_MATRIX, (row) =>
+	row.checks.some(
+		(check) =>
+			check.field === 'surface' && check.comparison === 'equals' && check.value === 'reporter',
+	),
+)
+const FORWARD_MATRIX = filterMatrixRows(CONSOLE_MATRIX, (row) =>
+	row.checks.some(
+		(check) =>
+			check.field === 'surface' && check.comparison === 'equals' && check.value === 'forward',
+	),
+)
 
 const CONSOLE_SPOKEN: ReadonlyArray<readonly [RegExp, readonly string[]]> = Object.freeze([
 	[/\bthreshold\b/i, ['threshold']],
@@ -225,7 +262,7 @@ describe('console decision and transition matrix', () => {
 
 	it('covers every declared progress, capture, and spinner transition cleanly', () => {
 		expect(
-			scanMatrixTransitions(selectMatrixSurface(CONSOLE_MATRIX, 'progress'), {
+			scanMatrixTransitions(PROGRESS_MATRIX, {
 				states: PROGRESS_STATES,
 				events: PROGRESS_EVENTS,
 				initial: ['active'],
@@ -235,7 +272,7 @@ describe('console decision and transition matrix', () => {
 		).toStrictEqual([])
 
 		expect(
-			scanMatrixTransitions(selectMatrixSurface(CONSOLE_MATRIX, 'capture'), {
+			scanMatrixTransitions(CAPTURE_MATRIX, {
 				states: CAPTURE_STATES,
 				events: CAPTURE_EVENTS,
 				initial: ['inactive'],
@@ -245,7 +282,7 @@ describe('console decision and transition matrix', () => {
 		).toStrictEqual([])
 
 		expect(
-			scanMatrixTransitions(selectMatrixSurface(CONSOLE_MATRIX, 'spinner'), {
+			scanMatrixTransitions(SPINNER_MATRIX, {
 				states: SPINNER_STATES,
 				events: SPINNER_EVENTS,
 				initial: ['inactive'],
@@ -366,35 +403,13 @@ describe('console decision and transition matrix', () => {
 	})
 
 	it('covers every declared level, status, capture, stream, and state catalog', () => {
-		expect(
-			scanMatrixUnlisted(selectMatrixSurface(CONSOLE_MATRIX, 'logger'), 'threshold', LOG_LEVELS),
-		).toStrictEqual([])
-		expect(
-			scanMatrixUnlisted(selectMatrixSurface(CONSOLE_MATRIX, 'logger'), 'level', LOG_LEVELS),
-		).toStrictEqual([])
-		expect(
-			scanMatrixUnlisted(selectMatrixSurface(CONSOLE_MATRIX, 'reporter'), 'status', STATUS_LEVELS),
-		).toStrictEqual([])
-		expect(
-			scanMatrixUnlisted(
-				selectMatrixSurface(CONSOLE_MATRIX, 'forward'),
-				'captureLevel',
-				CAPTURE_LEVELS,
-			),
-		).toStrictEqual([])
-		expect(
-			scanMatrixUnlisted(
-				selectMatrixSurface(CONSOLE_MATRIX, 'forward'),
-				'streamLevel',
-				STREAM_LEVELS,
-			),
-		).toStrictEqual([])
-		expect(
-			scanMatrixUnlisted(selectMatrixSurface(CONSOLE_MATRIX, 'progress'), 'from', PROGRESS_STATES),
-		).toStrictEqual([])
-		expect(
-			scanMatrixUnlisted(selectMatrixSurface(CONSOLE_MATRIX, 'progress'), 'event', PROGRESS_EVENTS),
-		).toStrictEqual([])
+		expect(scanMatrixUnlisted(LOGGER_MATRIX, 'threshold', LOG_LEVELS)).toStrictEqual([])
+		expect(scanMatrixUnlisted(LOGGER_MATRIX, 'level', LOG_LEVELS)).toStrictEqual([])
+		expect(scanMatrixUnlisted(REPORTER_MATRIX, 'status', STATUS_LEVELS)).toStrictEqual([])
+		expect(scanMatrixUnlisted(FORWARD_MATRIX, 'captureLevel', CAPTURE_LEVELS)).toStrictEqual([])
+		expect(scanMatrixUnlisted(FORWARD_MATRIX, 'streamLevel', STREAM_LEVELS)).toStrictEqual([])
+		expect(scanMatrixUnlisted(PROGRESS_MATRIX, 'from', PROGRESS_STATES)).toStrictEqual([])
+		expect(scanMatrixUnlisted(PROGRESS_MATRIX, 'event', PROGRESS_EVENTS)).toStrictEqual([])
 	})
 
 	it('matches real console implementations across all decision and transition rules', () => {
@@ -573,30 +588,69 @@ describe('console decision and transition matrix', () => {
 		expect(scanMatrixCases(CONSOLE_MATRIX, allCases)).toStrictEqual([])
 
 		const loggerSubjects: readonly MatrixSubject[] = loggerCases.map(({ subject }) => subject)
-		expect(
-			scanMatrixSilent(selectMatrixSurface(CONSOLE_MATRIX, 'logger'), loggerSubjects, 'retained'),
-		).toStrictEqual([])
-		expect(
-			scanMatrixSilent(selectMatrixSurface(CONSOLE_MATRIX, 'logger'), loggerSubjects, 'emitted'),
-		).toStrictEqual([])
-		expect(
-			scanMatrixSilent(selectMatrixSurface(CONSOLE_MATRIX, 'logger'), loggerSubjects, 'written'),
-		).toStrictEqual([])
-		expect(
-			scanMatrixSilent(selectMatrixSurface(CONSOLE_MATRIX, 'logger'), loggerSubjects, 'target'),
-		).toStrictEqual([])
+		expect(scanMatrixSilent(LOGGER_MATRIX, loggerSubjects, 'retained')).toStrictEqual([])
+		expect(scanMatrixSilent(LOGGER_MATRIX, loggerSubjects, 'emitted')).toStrictEqual([])
+		expect(scanMatrixSilent(LOGGER_MATRIX, loggerSubjects, 'written')).toStrictEqual([])
+		expect(scanMatrixSilent(LOGGER_MATRIX, loggerSubjects, 'target')).toStrictEqual([])
 	})
 
 	it('has zero idle rows and speaks every checked concept cleanly', () => {
-		expect(scanMatrixIdle(CONSOLE_MATRIX, buildMatrixSubjects(CONSOLE_MATRIX))).toStrictEqual([])
+		const subjects: readonly MatrixSubject[] = [
+			...buildMatrixSubjects({
+				surface: ['progress'],
+				from: PROGRESS_STATES,
+				event: PROGRESS_EVENTS,
+			}),
+			...buildMatrixSubjects({
+				surface: ['capture'],
+				from: CAPTURE_STATES,
+				event: CAPTURE_EVENTS,
+			}),
+			...buildMatrixSubjects({
+				surface: ['spinner'],
+				from: SPINNER_STATES,
+				event: SPINNER_EVENTS,
+			}),
+			...buildMatrixSubjects({
+				surface: ['logger'],
+				threshold: LOG_LEVELS,
+				level: LOG_LEVELS,
+				silent: [false, true],
+			}),
+			...buildMatrixSubjects({
+				surface: ['sink'],
+				forceColor: FORCE_COLOR_KEYS,
+				noColor: NO_COLOR_KEYS,
+				tty: [false, true],
+			}),
+			...buildMatrixSubjects({
+				surface: ['renderer'],
+				textEmpty: [true, false],
+				hasStyle: [true, false],
+			}),
+			...buildMatrixSubjects({
+				surface: ['retention'],
+				bucketConfigured: [true, false],
+				atCap: [false, true],
+			}),
+			...buildMatrixSubjects({ surface: ['reporter'], status: STATUS_LEVELS }),
+			...buildMatrixSubjects({
+				surface: ['forward'],
+				captureKind: ['console'],
+				captureLevel: CAPTURE_LEVELS,
+			}),
+			...buildMatrixSubjects({
+				surface: ['forward'],
+				captureKind: ['stream'],
+				streamLevel: STREAM_LEVELS,
+			}),
+		]
+		expect(scanMatrixIdle(CONSOLE_MATRIX, subjects)).toStrictEqual([])
 		expect(scanMatrixSpoken(CONSOLE_MATRIX, CONSOLE_SPOKEN)).toStrictEqual([])
 	})
 
 	it('catches planted matrix omissions, conflicts, drift, and unspoken prose', () => {
-		const missingProgressRow = dropMatrixRow(
-			selectMatrixSurface(CONSOLE_MATRIX, 'progress'),
-			'console-2',
-		)
+		const missingProgressRow = dropMatrixRow(PROGRESS_MATRIX, 'console-2')
 		expect(
 			scanMatrixTransitions(missingProgressRow, {
 				states: PROGRESS_STATES,
@@ -618,12 +672,7 @@ describe('console decision and transition matrix', () => {
 			]),
 		).not.toStrictEqual([])
 
-		const terminalExit = replaceMatrixOutcome(
-			selectMatrixSurface(CONSOLE_MATRIX, 'progress'),
-			'console-4',
-			'to',
-			'active',
-		)
+		const terminalExit = replaceMatrixOutcome(PROGRESS_MATRIX, 'console-4', 'to', 'active')
 		expect(
 			scanMatrixTransitions(terminalExit, {
 				states: PROGRESS_STATES,
@@ -643,7 +692,10 @@ describe('console decision and transition matrix', () => {
 				row.id === 'console-45' ? { ...row, state: OWED_STATE, unit: 'pending', today: 'no' } : row,
 			),
 		}
-		const resetToday = replaceMatrixToday(owedRow, 'console-45', 'yes')
+		const resetToday = replaceMatrixRow(owedRow, 'console-45', (row) => ({
+			...row,
+			today: 'yes',
+		}))
 		expect(resetToday.rows.find((row) => row.id === 'console-45')?.today).toBe('yes')
 		expect(
 			scanMatrixCases(owedRow, [
@@ -658,16 +710,18 @@ describe('console decision and transition matrix', () => {
 		expect(
 			scanMatrixIdle(
 				CONSOLE_MATRIX,
-				buildMatrixSubjects(dropMatrixRow(CONSOLE_MATRIX, 'console-45')),
+				buildMatrixSubjects({
+					surface: ['sink'],
+					forceColor: FORCE_COLOR_KEYS.filter((key) => key !== 'enabled'),
+					noColor: NO_COLOR_KEYS,
+					tty: [false, true],
+				}),
 			),
 		).not.toStrictEqual([])
 
-		expect(
-			scanMatrixUnlisted(selectMatrixSurface(CONSOLE_MATRIX, 'logger'), 'level', [
-				...LOG_LEVELS,
-				'trace',
-			]),
-		).not.toStrictEqual([])
+		expect(scanMatrixUnlisted(LOGGER_MATRIX, 'level', [...LOG_LEVELS, 'trace'])).not.toStrictEqual(
+			[],
+		)
 
 		const unspokenWhy = replaceMatrixWhy(
 			CONSOLE_MATRIX,
