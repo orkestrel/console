@@ -5,6 +5,7 @@
 // package, one of its exports, or how many there are, so the proof stays true as
 // the published surface moves.
 
+import { executeNodeScript } from '@orkestrel/test/server'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -13,7 +14,7 @@ import {
 	checkDistributionBrowser,
 	createDistributionSuite,
 } from './setupDistribution.js'
-import { CONSOLE_ERROR_BRAND_SOURCE, runNodeScript } from './setupServer.js'
+import { CONSOLE_ERROR_BRAND_SOURCE } from './setupServer.js'
 
 const DISTRIBUTION_SUITE = createDistributionSuite()
 
@@ -39,7 +40,7 @@ describe('installed package consumer', () => {
 		const stage = DISTRIBUTION_SUITE.read(context)
 		const script = join(stage.consumer, 'errors.mjs')
 		writeFileSync(script, CONSOLE_ERROR_BRAND_SOURCE)
-		const result = runNodeScript(script, stage.consumer)
+		const result = executeNodeScript(script, { directory: stage.consumer })
 		expect(result.output).toBe('')
 		expect(result.status).toBe(0)
 	})

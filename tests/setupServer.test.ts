@@ -1,7 +1,6 @@
 import { createRecorder } from '@orkestrel/test'
 import { Progress, Spinner } from '@src/core'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createRecordingSink } from './setup.js'
@@ -15,7 +14,6 @@ import {
 	createWriteProbe,
 	fileExists,
 	readRepoFile,
-	runNodeScript,
 	StreamFixture,
 	WORKSPACE_ROOT,
 } from './setupServer.js'
@@ -141,19 +139,10 @@ describe('StreamFixture', () => {
 	})
 })
 
-describe('runNodeScript', () => {
-	it('executes a Node script in the requested directory and captures its status and output', () => {
-		const scratch = mkdtempSync(join(tmpdir(), 'setup-server-'))
-		try {
-			const script = join(scratch, 'probe.mjs')
-			writeFileSync(script, 'process.stdout.write("ready\\n")\n')
-			const result = runNodeScript(script, scratch)
-			expect(result.status).toBe(0)
-			expect(result.output).toContain('ready')
-			expect(CONSOLE_ERROR_BRAND_SOURCE).toContain('isConsoleError')
-		} finally {
-			rmSync(scratch, { force: true, recursive: true })
-		}
+describe('CONSOLE_ERROR_BRAND_SOURCE', () => {
+	it('exports a self-contained ESM probe checking isConsoleError across modules', () => {
+		expect(CONSOLE_ERROR_BRAND_SOURCE).toContain('isConsoleError')
+		expect(CONSOLE_ERROR_BRAND_SOURCE).toContain('ConsoleError')
 	})
 })
 

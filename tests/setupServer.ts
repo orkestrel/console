@@ -6,7 +6,6 @@
 import type { Progress, Spinner } from '@src/core'
 import type { StreamTargetInterface } from '@src/server'
 import type { RecorderInterface } from '@orkestrel/test'
-import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -205,22 +204,6 @@ for (const source of modules) {
  assert.equal(descriptor.writable, false)
 }
 `
-
-/** Runs a Node ESM/CJS script in a directory and returns exit status and combined output. */
-export function runNodeScript(
-	scriptPath: string,
-	cwd: string,
-): { readonly status: number | null; readonly output: string } {
-	const result = spawnSync(process.execPath, [scriptPath], {
-		cwd,
-		encoding: 'utf8',
-		windowsHide: true,
-	})
-	return {
-		status: result.status,
-		output: `${result.stdout}${result.stderr}`,
-	}
-}
 
 /** Transitions a {@link Progress} fixture into the requested initial matrix state. */
 export function arrangeProgressState(
