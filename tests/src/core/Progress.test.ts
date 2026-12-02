@@ -211,7 +211,7 @@ describe('Progress', () => {
 				empty: '-',
 				sink,
 				styler: createStyler(),
-				theme: createTheme({ accent: createStyler().brightMagenta.bold.style }),
+				theme: createTheme({ accent: createStyler().bright.magenta.bold.style }),
 			})
 			progress.update(2)
 			expect(sink.calls[0]?.[0]).toBe('\r\x1b[1;95m====\x1b[0m---- 50% (2/4)')

@@ -94,7 +94,7 @@ describe('Spinner', () => {
 				frames: ['*'],
 				sink,
 				styler: createStyler(),
-				theme: createTheme({ accent: createStyler().brightMagenta.bold.style }),
+				theme: createTheme({ accent: createStyler().bright.magenta.bold.style }),
 			})
 			spinner.tick()
 			expect(sink.calls[0]?.[0]).toBe('\r\x1b[1;95m*\x1b[0m go')
@@ -324,8 +324,8 @@ describe('Spinner', () => {
 				styler: createStyler(),
 				theme: createTheme({
 					statuses: {
-						success: { icon: '+', style: createStyler().brightBlue.underline.style },
-						error: { icon: '-', style: createStyler().brightMagenta.bold.style },
+						success: { icon: '+', style: createStyler().bright.blue.underline.style },
+						error: { icon: '-', style: createStyler().bright.magenta.bold.style },
 					},
 				}),
 			})

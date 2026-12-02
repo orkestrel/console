@@ -1,6 +1,13 @@
-import type { Attribute, Color, RendererInterface, Style, StylerInterface } from './types.js'
+import type {
+	Attribute,
+	BrightStylerInterface,
+	Color,
+	RendererInterface,
+	Style,
+	StylerInterface,
+} from './types.js'
 import { isFunction } from '@orkestrel/contract'
-import { ATTRIBUTES, COLORS } from './constants.js'
+import { ATTRIBUTES, BASE_COLORS, BRIGHT_COLORS } from './constants.js'
 import { ConsoleError } from './errors.js'
 
 /**
@@ -69,8 +76,9 @@ export class Styler {
 			style: { value: this.#style, enumerable: true },
 			enabled: { value: this.#enabled, enumerable: true },
 			render: { value: this.render.bind(this), enumerable: true },
+			bright: { get: this.#brightSurface.bind(this), enumerable: true },
 		}
-		for (const color of COLORS) {
+		for (const color of BASE_COLORS) {
 			descriptors[color] = {
 				get: this.#foregroundSurface.bind(this, color),
 				enumerable: true,
@@ -84,7 +92,7 @@ export class Styler {
 		}
 		const surface = Object.defineProperties(callable, descriptors)
 		if (this.#isSurface(surface)) return surface
-		// Unreachable: the descriptors above install every accessor the guard checks for.
+		// Unreachable: the preceding descriptors install every accessor the guard checks for.
 		throw new ConsoleError('INVARIANT', 'console: styler surface construction is incomplete')
 	}
 
@@ -132,6 +140,21 @@ export class Styler {
 		})
 	}
 
+	// Build the lazy bright-color sub-surface grouped under `styler.bright`.
+	#brightSurface(): BrightStylerInterface {
+		const descriptors: PropertyDescriptorMap = {}
+		for (const color of BASE_COLORS) {
+			descriptors[color] = {
+				get: this.#foregroundSurface.bind(this, BRIGHT_COLORS[color]),
+				enumerable: true,
+			}
+		}
+		const bright = Object.defineProperties({}, descriptors)
+		if (this.#isBrightSurface(bright)) return bright
+		// Unreachable: the preceding descriptors install every bright-color getter the guard checks for.
+		throw new ConsoleError('INVARIANT', 'console: bright styler surface construction is incomplete')
+	}
+
 	// Resolve one lazy foreground accessor to the next immutable styler surface.
 	#foregroundSurface(color: Color): StylerInterface {
 		return this.#foreground(color).surface
@@ -143,7 +166,7 @@ export class Styler {
 	}
 
 	// Structurally confirm an assembled value is a usable styler surface — callable, with
-	// the data members and a representative color/attribute accessor present. A genuine
+	// the data members and color/attribute accessors present. A genuine
 	// runtime narrowing, not a cast: it lets `surface` return `StylerInterface`
 	// without `as`/`!`.
 	#isSurface(value: ((text: string) => string) & object): value is StylerInterface {
@@ -152,9 +175,15 @@ export class Styler {
 			'style' in value &&
 			'enabled' in value &&
 			'render' in value &&
-			'red' in value &&
-			'bold' in value
+			'bright' in value &&
+			BASE_COLORS.every((color) => color in value) &&
+			ATTRIBUTES.every((attribute) => attribute in value)
 		)
+	}
+
+	// Structurally confirm an assembled bright sub-surface exposes every base color getter.
+	#isBrightSurface(value: object): value is BrightStylerInterface {
+		return BASE_COLORS.every((color) => color in value)
 	}
 
 	// A new styler with `color` as the foreground — last write wins (replaces any prior

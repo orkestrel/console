@@ -23,9 +23,9 @@ import { Retention } from './Retention.js'
  * @remarks
  * - **Snapshot-at-start (the no-capture-loop principle).** `start()` snapshots the current
  *   `console[level]` for each configured {@link CaptureLevel}, then installs the wrappers. The
- *   mirror writes through that snapshot — so our own console sink output (the Logger / Reporter,
- *   which snapshot the real `console` at creation) is never recaptured: `Capture` catches
- *   third-party `console.*`, not our writes. Create your loggers before installing a capture.
+ *   mirror writes through that snapshot — so the logger and reporter console sink output
+ *   (which snapshots the real `console` at creation) is never recaptured: `Capture` catches
+ *   third-party `console.*`, not sink writes. Create your loggers before installing a capture.
  * - **Idempotent + process-global + non-reentrant.** `start()` while already `active` is a no-op
  *   (never double-patches); `stop()` while inactive is a no-op. It patches the one global
  *   `console`, so at most one capture may be active at a time — running two concurrently
@@ -99,7 +99,7 @@ export class Capture implements CaptureInterface {
 			// The mirror target is the snapshot original bound to `console`, computed once here — so a
 			// mirrored call reaches the real method with its proper receiver, through the snapshot and
 			// never the live (patched) `console` (no capture loop). The restore reference stays the
-			// pristine unbound `original` above; only the mirror uses the bound form.
+			// pristine unbound `original` earlier; only the mirror uses the bound form.
 			const mirror = original.bind(console)
 			target[level] = this.#captureCall.bind(this, level, mirror)
 		}
@@ -154,7 +154,7 @@ export class Capture implements CaptureInterface {
 			try {
 				this.#sink.write(message.text, CAPTURE_LEVEL_MAP[level])
 			} catch {
-				// Swallowed — see comment above.
+				// Swallowed — see preceding comment.
 			}
 		}
 	}

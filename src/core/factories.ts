@@ -74,7 +74,7 @@ export function createStyler(options?: StylerOptions): StylerInterface {
  *
  * const styler = createStyler()
  * const theme = createTheme({
- * 	levels: { warn: styler.brightYellow.bold.style }, // only the warn label changes
+ * 	levels: { warn: styler.bright.yellow.bold.style }, // only the warn label changes
  * 	accent: styler.magenta.style, // spinner glyph, progress fill, step prefix
  * })
  * theme.levels.error // still the default red
@@ -227,7 +227,7 @@ export function createCaptureResult<T>(
 		capture.destroy()
 		return { value: result, messages }
 	} catch (error) {
-		// A sync throw — restore console before rethrowing (the async rejection path is handled above).
+		// A sync throw — restore console before rethrowing (the async rejection path is handled earlier).
 		capture.destroy()
 		throw error
 	}

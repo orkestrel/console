@@ -74,7 +74,7 @@ describe('createTheme', () => {
 	})
 
 	it('overrides one level and leaves the other three at their defaults', () => {
-		const warn = createStyler().brightYellow.bold.style
+		const warn = createStyler().bright.yellow.bold.style
 		const theme = createTheme({ levels: { warn } })
 		expect(theme.levels.warn).toEqual({ foreground: 'brightYellow', attributes: ['bold'] })
 		expect(theme.levels.debug).toEqual(DEFAULT_THEME.levels.debug)
@@ -166,7 +166,7 @@ describe('createTheme', () => {
 		expect(Object.isFrozen(theme.accent)).toBe(true)
 		expect(Object.isFrozen(theme.accent.attributes)).toBe(true)
 		expect(theme.chrome).toEqual(DEFAULT_THEME.chrome)
-		const chrome = createStyler().brightBlack.style
+		const chrome = createStyler().bright.black.style
 		const chromeTheme = createTheme({ chrome })
 		expect(chromeTheme.chrome).toEqual(chrome)
 		expect(chromeTheme.chrome).not.toBe(chrome)

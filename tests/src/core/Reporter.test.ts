@@ -99,7 +99,7 @@ describe('Reporter', () => {
 				styler: createStyler(),
 				theme: createTheme({
 					statuses: {
-						warn: { icon: '?', style: createStyler().brightMagenta.bold.style },
+						warn: { icon: '?', style: createStyler().bright.magenta.bold.style },
 					},
 				}),
 			})
@@ -141,7 +141,7 @@ describe('Reporter', () => {
 			const reporter = new Reporter({
 				sink,
 				styler: createStyler(),
-				theme: createTheme({ accent: createStyler().brightMagenta.bold.style }),
+				theme: createTheme({ accent: createStyler().bright.magenta.bold.style }),
 			})
 			reporter.step('bundle', { index: 2, total: 5 })
 			expect(readFirstWrite(sink)).toBe('\x1b[1;95m[2/5]\x1b[0m bundle')

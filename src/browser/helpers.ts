@@ -42,7 +42,7 @@ import { ATTRIBUTE_CSS, COLOR_HEX, DIRECTIVE, SGR_PATTERN } from './constants.js
  * - **Partial palette.** A supplied palette overrides only its named colors and attributes. Every
  *   omitted entry resolves through {@link COLOR_HEX} or {@link ATTRIBUTE_CSS}, so defaults and
  *   unrelated entries stay byte-identical.
- * - **Pure + total.** Same input → same output; it never throws on any string (adversarial escapes,
+ * - **Pure + total.** Same input → same output; it never throws on any string (malformed escapes,
  *   lone `ESC`, unterminated sequences all fall through as literal text).
  *
  * @param text - Any string, ANSI-styled or plain

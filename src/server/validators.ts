@@ -1,7 +1,7 @@
 // Total boundary guards for the server-console branch; every guard here is exported and unit-tested.
 // They narrow the two unavoidable boundaries the sink and the process capture cross — an injected or
 // real stream target, and the encoding argument a `process.*.write` carries — so neither surface
-// needs a type assertion and neither can throw on adversarial input.
+// needs a type assertion and neither can throw on malformed input.
 
 import type { StreamTargetInterface } from './types.js'
 import { isFunction, isObject, isString } from '@orkestrel/contract'

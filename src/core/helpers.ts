@@ -18,7 +18,7 @@ import {
 	ANSI_PATTERN,
 	BAR_EMPTY,
 	BAR_FILL,
-	BORDER_CHARS,
+	BORDER_FRAMES,
 	CONTROL_PATTERN,
 	DEFAULT_ALIGN,
 	DEFAULT_BAR_WIDTH,
@@ -92,7 +92,7 @@ export function stripControls(text: string): string {
  * The basis for terminal layout (box / table / progress alignment): the column count a
  * styled string occupies, independent of its escape codes. It does not account for
  * wide (CJK / fullwidth) glyphs occupying two cells — a deliberate, documented
- * simplification at this layer; callers needing east-asian width handle it above.
+ * simplification at this layer; callers needing east-asian width handle it at a higher layer.
  *
  * @param text - Any string, styled or plain
  * @returns The count of visible code points
@@ -199,10 +199,10 @@ export function formatTime(time: number): string {
  * {@link import('./types.js').LoggerInterface} writes to its sink.
  *
  * @remarks
- * Layout: `{time} {LEVEL} {[name]} {message}{ data}` — the ISO timestamp (dimmed), the
+ * Layout: `{time} {LEVEL} {[name]} {message}{ context}` — the ISO timestamp (dimmed), the
  * upper-cased level label (rendered through the theme's level role),
  * the originating logger's `name` in brackets (omitted when absent), the message, and the
- * structured `data` appended as compact JSON (omitted when absent / empty). Coloring flows
+ * structured `context` appended as compact JSON (omitted when absent / empty). Coloring flows
  * through the injected `styler`, so a disabled styler yields a plain line and a browser
  * `%c` styler retargets it — the layout never changes. Pure: same record + styler →
  * same line.
@@ -227,11 +227,11 @@ export function formatRecord(record: LogRecord, styler: StylerInterface, theme: 
 	const label = styler.render(theme.levels[record.level], record.level.toUpperCase())
 	const name =
 		record.name === undefined ? '' : ` ${styler.render(theme.chrome, `[${record.name}]`)}`
-	const data =
-		record.data === undefined || Object.keys(record.data).length === 0
+	const context =
+		record.context === undefined || Object.keys(record.context).length === 0
 			? ''
-			: ` ${styler.render(theme.chrome, JSON.stringify(record.data))}`
-	return `${time} ${label}${name} ${record.message}${data}`
+			: ` ${styler.render(theme.chrome, JSON.stringify(record.context))}`
+	return `${time} ${label}${name} ${record.message}${context}`
 }
 
 /**
@@ -360,7 +360,7 @@ export function cellAt(row: readonly string[], index: number): string {
  *   even when the title is styled (the title's escape codes don't count toward the budget) —
  *   a title at least as wide as `width` yields only the gapped title (no fill).
  * - **Styling.** When `options.styler` is given, the fill runs (and the embedded title) are
- *   colored through it; the layout is identical with or without color, since width is measured
+ *   colored through it; the layout is identical with or without color, because width is measured
  *   on the visible content (width-aware through {@link width}).
  *
  * @param options - See {@link SeparatorOptions}
@@ -396,11 +396,11 @@ export function renderSeparator(options: SeparatorOptions): string {
  *   width by {@link align} — measured on visible width, so a styled line never breaks the
  *   right edge. The inner width is the widest line's visible width (or `width − borders −
  *   2·padding` when an explicit `width` is given and is wider), plus `padding` blank cells
- *   inside each {@link BorderChars.vertical} edge.
+ *   inside each {@link BorderFrame.vertical} edge.
  * - **Title.** An optional `title` is embedded in the top border (` title `), the remaining
  *   top edge drawn as fill; a title wider than the inner width widens the box to fit it.
  * - **Border + styling.** The {@link BorderStyle} (`options.border`, default
- *   {@link DEFAULT_BORDER}) selects the glyph set from {@link BORDER_CHARS}; `options.styler`
+ *   {@link DEFAULT_BORDER}) selects the glyph set from {@link BORDER_FRAMES}; `options.styler`
  *   colors the frame + title when given (content cells are written as supplied).
  * - **Multi-line result.** Returns the box as `\n`-joined rows (top, one row per content line,
  *   bottom) with no trailing newline.
@@ -409,7 +409,7 @@ export function renderSeparator(options: SeparatorOptions): string {
  * @returns The framed box (multiple lines joined by `\n`)
  */
 export function renderBox(options: BoxOptions): string {
-	const chars = BORDER_CHARS[options.border ?? DEFAULT_BORDER]
+	const frame = BORDER_FRAMES[options.border ?? DEFAULT_BORDER]
 	const padding = Math.max(0, Math.trunc(options.padding ?? DEFAULT_PADDING))
 	const styler = options.styler
 	// Split on a line feed or a CRLF pair, so caller text written on Windows frames exactly as the
@@ -433,7 +433,7 @@ export function renderBox(options: BoxOptions): string {
 		Math.max(0, titleRoom, budget),
 	)
 	const gutter = ' '.repeat(padding)
-	const bar = paint(styler, chars.vertical, options.style)
+	const bar = paint(styler, frame.vertical, options.style)
 	// The top border — the two corners with the horizontal run between, optionally carrying a
 	// leading ` title ` embedded in the run. `span` is the full inner run (`inner + 2·padding`):
 	// with no `title` the whole run is fill between the corners; with one, ` title ` sits after a
@@ -443,7 +443,7 @@ export function renderBox(options: BoxOptions): string {
 	const top = renderBoxTop(options, span)
 	const bottom = paint(
 		styler,
-		`${chars.bottomLeft}${repeatTo(chars.horizontal, inner + padding * 2)}${chars.bottomRight}`,
+		`${frame.bottom.left}${repeatTo(frame.horizontal, inner + padding * 2)}${frame.bottom.right}`,
 		options.style,
 	)
 	const body = lines.map((line) => `${bar}${gutter}${align(line, inner)}${gutter}${bar}`)
@@ -458,21 +458,21 @@ export function renderBox(options: BoxOptions): string {
  * ```
  */
 export function renderBoxTop(options: BoxOptions, span: number): string {
-	const chars = BORDER_CHARS[options.border ?? DEFAULT_BORDER]
+	const frame = BORDER_FRAMES[options.border ?? DEFAULT_BORDER]
 	const styler = options.styler
 	if (options.title === undefined) {
 		return paint(
 			styler,
-			`${chars.topLeft}${repeatTo(chars.horizontal, span)}${chars.topRight}`,
+			`${frame.top.left}${repeatTo(frame.horizontal, span)}${frame.top.right}`,
 			options.style,
 		)
 	} else {
 		const caption = `${SEPARATOR_TITLE_GAP}${options.title}${SEPARATOR_TITLE_GAP}`
 		const room = span - width(caption)
-		const lead = paint(styler, repeatTo(chars.horizontal, 1), options.style)
+		const lead = paint(styler, repeatTo(frame.horizontal, 1), options.style)
 		const rest =
-			room - 1 <= 0 ? '' : paint(styler, repeatTo(chars.horizontal, room - 1), options.style)
-		return `${paint(styler, chars.topLeft, options.style)}${lead}${paint(styler, caption, options.style)}${rest}${paint(styler, chars.topRight, options.style)}`
+			room - 1 <= 0 ? '' : paint(styler, repeatTo(frame.horizontal, room - 1), options.style)
+		return `${paint(styler, frame.top.left, options.style)}${lead}${paint(styler, caption, options.style)}${rest}${paint(styler, frame.top.right, options.style)}`
 	}
 }
 
@@ -490,8 +490,8 @@ export function renderBoxTop(options: BoxOptions, span: number): string {
  *   {@link import('./types.js').TableColumn.align} (default {@link DEFAULT_ALIGN}) through
  *   {@link align}.
  * - **Frame.** The {@link BorderStyle} (`options.border`, default {@link DEFAULT_BORDER})
- *   draws the outer frame, the header rule (a `teeRight … cross … teeLeft` line), and the
- *   `vertical` column separators; `options.styler` colors the frame + header labels when
+ *   draws the outer frame, the header rule (a `middle.left … middle.cross … middle.right` line),
+ *   and the `vertical` column separators; `options.styler` colors the frame + header labels when
  *   given. Returns the table as `\n`-joined rows (top, header, rule, one row per data row,
  *   bottom), no trailing newline.
  *
@@ -499,7 +499,7 @@ export function renderBoxTop(options: BoxOptions, span: number): string {
  * @returns The rendered table (multiple lines joined by `\n`)
  */
 export function renderTable(options: TableOptions): string {
-	const chars = BORDER_CHARS[options.border ?? DEFAULT_BORDER]
+	const frame = BORDER_FRAMES[options.border ?? DEFAULT_BORDER]
 	const styler = options.styler
 	const columns = options.columns
 	// Each column's visible width: the max of its header label and every cell it holds.
@@ -517,7 +517,7 @@ export function renderTable(options: TableOptions): string {
 	// Frame the header and every body row in one pass: align each cell to its column width, add
 	// one-space gutters, and join with the painted vertical separator.
 	const renderedRows = rows.map((cells) => {
-		const bar = paint(styler, chars.vertical, options.style)
+		const bar = paint(styler, frame.vertical, options.style)
 		const inner = cells
 			.map(
 				(cell, index) =>
@@ -526,20 +526,20 @@ export function renderTable(options: TableOptions): string {
 			.join(bar)
 		return `${bar}${inner}${bar}`
 	})
-	const segments = widths.map((columnWidth) => repeatTo(chars.horizontal, columnWidth + 2))
+	const segments = widths.map((columnWidth) => repeatTo(frame.horizontal, columnWidth + 2))
 	const top = paint(
 		styler,
-		`${chars.topLeft}${segments.join(chars.teeDown)}${chars.topRight}`,
+		`${frame.top.left}${segments.join(frame.top.tee)}${frame.top.right}`,
 		options.style,
 	)
 	const rule = paint(
 		styler,
-		`${chars.teeRight}${segments.join(chars.cross)}${chars.teeLeft}`,
+		`${frame.middle.left}${segments.join(frame.middle.cross)}${frame.middle.right}`,
 		options.style,
 	)
 	const bottom = paint(
 		styler,
-		`${chars.bottomLeft}${segments.join(chars.teeUp)}${chars.bottomRight}`,
+		`${frame.bottom.left}${segments.join(frame.bottom.tee)}${frame.bottom.right}`,
 		options.style,
 	)
 	return [top, ...renderedRows.slice(0, 1), rule, ...renderedRows.slice(1), bottom].join('\n')
@@ -551,7 +551,7 @@ export function renderTable(options: TableOptions): string {
  *
  * @remarks
  * The `root` label is the unindented first line; its descendants are drawn beneath it with
- * {@link BORDER_CHARS} — `├─ ` before each child but the last, `└─ ` before the last, and the
+ * {@link BORDER_FRAMES} — `├─ ` before each child but the last, `└─ ` before the last, and the
  * carried prefix using `│  ` under an ancestor that still has later siblings or `   ` under a
  * last ancestor (so the guides line up exactly under the branch they descend from). Node
  * labels are written as given (an already-styled label is honored); `options.styler` colors
@@ -607,10 +607,10 @@ export function renderTreeChildren(
 	prefix: string,
 	options: Required<Pick<TreeOptions, 'border'>> & Pick<TreeOptions, 'style' | 'styler'>,
 ): readonly string[] {
-	const chars = BORDER_CHARS[options.border]
-	const branch = `${chars.teeRight}${chars.horizontal} `
-	const corner = `${chars.bottomLeft}${chars.horizontal} `
-	const guide = `${chars.vertical}  `
+	const frame = BORDER_FRAMES[options.border]
+	const branch = `${frame.middle.left}${frame.horizontal} `
+	const corner = `${frame.bottom.left}${frame.horizontal} `
+	const guide = `${frame.vertical}  `
 	const lines: string[] = []
 	nodes.forEach((node, index) => {
 		const last = index === nodes.length - 1
@@ -629,14 +629,14 @@ export function renderTreeChildren(
  * anything else (string, number, boolean, `null`, `undefined`, symbol, function) → `String(value)`.
  *
  * @remarks
- * - **Total + never throws.** Like a guard, this never throws on adversarial input — a value
+ * - **Total + never throws.** Like a guard, this never throws on malformed input — a value
  *   carrying a circular reference, a `BigInt`, or a throwing `toJSON` is rendered, not raised. The
  *   `JSON.stringify` runs with a circular-guard replacer (a seen-set drops a back-reference as
  *   `'[Circular]'`); if `JSON.stringify` still throws (for example on a `BigInt`), the value falls
  *   back to `String(value)`. So a `Capture` can never crash the program whose `console.*` it
  *   intercepts.
  * - **`Error` first.** An `Error` renders as `name: message` (for example `TypeError: bad`) — the useful
- *   one-line form, since `JSON.stringify(error)` is `{}` (its fields are non-enumerable).
+ *   one-line form, because `JSON.stringify(error)` is `{}` (its fields are non-enumerable).
  * - **Objects → JSON.** A non-null `object` (including an array) is `JSON.stringify`d; a primitive
  *   (or `null` / `undefined` / `function` / `symbol`) goes through `String`.
  *
@@ -715,7 +715,7 @@ export function formatArgs(args: readonly unknown[]): string {
  *   columns even for a multi-cell glyph (its escape codes / extra cells never break the width).
  * - **Styling.** `options.styler` colors the filled run only (the empty run + the trailing
  *   `percent (count)` label stay plain), through {@link paint}; the layout is identical with or
- *   without color, since the track is measured on visible width.
+ *   without color, because the track is measured on visible width.
  * - **Label.** The percentage is the rounded `current / total` (for example `50%`); the count is the clamped
  *   `current` over `total` (`(5/10)`), a single space separating the track, the percent, and the count.
  *

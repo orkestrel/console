@@ -25,7 +25,7 @@ import { Logger } from './Logger.js'
  *   succeeds vacuously). Every listed name is attempted whatever the result.
  *   (Removal does not `destroy` the returned loggers — a caller still holding one keeps using
  *   it; the manager stops tracking it.)
- * - **Fan-out.** `debug` / `info` / `warn` / `error(message, data?)` forward the one call to
+ * - **Fan-out.** `debug` / `info` / `warn` / `error(message, context?)` forward the one call to
  *   every registered logger in insertion order; each gates / emits / writes per its own `level`
  *   and `sink`. A formatter throw is a programmer error and propagates, stopping the remaining
  *   loggers for that call. A fan-out over an empty registry is a no-op.
@@ -92,20 +92,20 @@ export class LoggerManager implements LoggerManagerInterface {
 		return [...this.#loggers.values()]
 	}
 
-	debug(message: string, data?: Record<string, unknown>): void {
-		for (const logger of this.#loggers.values()) logger.debug(message, data)
+	debug(message: string, context?: Record<string, unknown>): void {
+		for (const logger of this.#loggers.values()) logger.debug(message, context)
 	}
 
-	info(message: string, data?: Record<string, unknown>): void {
-		for (const logger of this.#loggers.values()) logger.info(message, data)
+	info(message: string, context?: Record<string, unknown>): void {
+		for (const logger of this.#loggers.values()) logger.info(message, context)
 	}
 
-	warn(message: string, data?: Record<string, unknown>): void {
-		for (const logger of this.#loggers.values()) logger.warn(message, data)
+	warn(message: string, context?: Record<string, unknown>): void {
+		for (const logger of this.#loggers.values()) logger.warn(message, context)
 	}
 
-	error(message: string, data?: Record<string, unknown>): void {
-		for (const logger of this.#loggers.values()) logger.error(message, data)
+	error(message: string, context?: Record<string, unknown>): void {
+		for (const logger of this.#loggers.values()) logger.error(message, context)
 	}
 
 	// all / one / batch under one verb — the array overload declared first by the project

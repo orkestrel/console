@@ -247,7 +247,7 @@ describe('ansiToConsole — adversarial %c/styles alignment', () => {
 		const parts = Array.from({ length: 50 }, (_, index) => {
 			const color = COLORS[index % COLORS.length]
 			if (color === undefined) throw new Error('Expected the color palette to be non-empty')
-			return styler[color](`r${index}`)
+			return styler.render({ foreground: color, attributes: [] }, `r${index}`)
 		})
 		const {
 			output: { format, styles },

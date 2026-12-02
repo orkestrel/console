@@ -1,6 +1,7 @@
-import type { Attribute, Color, LogLevel, TableColumn } from '@src/core'
+import type { Attribute, BorderFrame, BorderStyle, Color, LogLevel, TableColumn } from '@src/core'
 import {
 	align,
+	BORDER_FRAMES,
 	cellAt,
 	createStyler,
 	createTheme,
@@ -201,17 +202,17 @@ describe('formatRecord', () => {
 		).toContain(' DEBUG ')
 	})
 
-	it('appends structured data as compact JSON, omitting it when absent or empty', () => {
+	it('appends structured context as compact JSON, omitting it when absent or empty', () => {
 		expect(
 			formatRecord(
-				createLogRecord({ level: 'info', message: 'm', data: { a: 1 } }),
+				createLogRecord({ level: 'info', message: 'm', context: { a: 1 } }),
 				plain,
 				DEFAULT_THEME,
 			),
 		).toContain('{"a":1}')
 		expect(
 			formatRecord(
-				createLogRecord({ level: 'info', message: 'm', data: {} }),
+				createLogRecord({ level: 'info', message: 'm', context: {} }),
 				plain,
 				DEFAULT_THEME,
 			),
@@ -266,11 +267,11 @@ describe('formatRecord', () => {
 
 	it('renders the level role and every surround through the supplied theme', () => {
 		const theme = createTheme({
-			levels: { warn: createStyler().brightMagenta.bold.style },
+			levels: { warn: createStyler().bright.magenta.bold.style },
 			chrome: createStyler().underline.style,
 		})
 		const styled = formatRecord(
-			createLogRecord({ level: 'warn', message: 'hot', name: 'x', data: { n: 1 } }),
+			createLogRecord({ level: 'warn', message: 'hot', name: 'x', context: { n: 1 } }),
 			createStyler(),
 			theme,
 		)
@@ -513,6 +514,39 @@ describe('renderTable', () => {
 		expect(renderTable({ columns: [{ label: 'Only' }], rows: [] })).toBe(
 			['┌──────┐', '│ Only │', '├──────┤', '└──────┘'].join('\n'),
 		)
+	})
+
+	it('frames tables with every BorderFrame entry and keeps BORDER_FRAMES deeply frozen', () => {
+		expect(Object.isFrozen(BORDER_FRAMES)).toBe(true)
+		const styles: readonly BorderStyle[] = ['single', 'double', 'round', 'heavy']
+		for (const style of styles) {
+			const frame: BorderFrame = BORDER_FRAMES[style]
+			expect(Object.isFrozen(frame)).toBe(true)
+			expect(Object.isFrozen(frame.top)).toBe(true)
+			expect(Object.isFrozen(frame.bottom)).toBe(true)
+			expect(Object.isFrozen(frame.middle)).toBe(true)
+		}
+		expect(
+			renderTable({
+				columns: [{ label: 'A' }, { label: 'B' }],
+				rows: [['1', '2']],
+				border: 'double',
+			}),
+		).toBe(['╔═══╦═══╗', '║ A ║ B ║', '╠═══╬═══╣', '║ 1 ║ 2 ║', '╚═══╩═══╝'].join('\n'))
+		expect(
+			renderTable({
+				columns: [{ label: 'A' }, { label: 'B' }],
+				rows: [['1', '2']],
+				border: 'round',
+			}),
+		).toBe(['╭───┬───╮', '│ A │ B │', '├───┼───┤', '│ 1 │ 2 │', '╰───┴───╯'].join('\n'))
+		expect(
+			renderTable({
+				columns: [{ label: 'A' }, { label: 'B' }],
+				rows: [['1', '2']],
+				border: 'heavy',
+			}),
+		).toBe(['┏━━━┳━━━┓', '┃ A ┃ B ┃', '┣━━━╋━━━┫', '┃ 1 ┃ 2 ┃', '┗━━━┻━━━┛'].join('\n'))
 	})
 })
 

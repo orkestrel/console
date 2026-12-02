@@ -1,5 +1,14 @@
 import type { Style } from '@src/core'
-import { ANSIRenderer, createStyler, DEFAULT_THEME, EMPTY_STYLE, strip } from '@src/core'
+import {
+	ANSIRenderer,
+	BASE_COLORS,
+	BRIGHT_COLORS,
+	createStyler,
+	DEFAULT_THEME,
+	EMPTY_STYLE,
+	FOREGROUND_CODES,
+	strip,
+} from '@src/core'
 // `Styler` is internal: `createStyler` returns its `.surface`, so the class is not barrelled.
 import { Styler } from '../../../src/core/Styler.js'
 import { describe, expect, it } from 'vitest'
@@ -122,10 +131,43 @@ describe('Styler', () => {
 			expect(styler.bold.bold('x')).toBe(`${ESC}1mx${RESET}`)
 		})
 
-		it('applies last-write wins when mixing bright and createBaseStyler foregrounds', () => {
+		it('applies last-write wins when mixing bright and base foregrounds', () => {
 			const styler = createBaseStyler().surface
-			expect(styler.red.brightGreen.style.foreground).toBe('brightGreen')
-			expect(styler.red.brightGreen('x')).toBe(`${ESC}92mx${RESET}`)
+			expect(styler.red.bright.green.style.foreground).toBe('brightGreen')
+			expect(styler.red.bright.green('x')).toBe(`${ESC}92mx${RESET}`)
+			expect(styler.bright.green.red.style.foreground).toBe('red')
+			expect(styler.bright.green.red('x')).toBe(`${ESC}31mx${RESET}`)
+		})
+
+		it('exposes all eight bright colors under `styler.bright` and chains attributes', () => {
+			const styler = createBaseStyler().surface
+			for (const color of BASE_COLORS) {
+				const brightColor = BRIGHT_COLORS[color]
+				const chain = styler.bright[color]
+				expect(chain.style.foreground).toBe(brightColor)
+				expect(chain('x')).toBe(`${ESC}${FOREGROUND_CODES[brightColor]}mx${RESET}`)
+			}
+			expect(styler.bright.cyan.bold('x')).toBe(`${ESC}1;96mx${RESET}`)
+			expect(styler.bold.bright.magenta.style).toEqual({
+				foreground: 'brightMagenta',
+				attributes: ['bold'],
+			})
+			expect('brightRed' in styler).toBe(false)
+		})
+
+		it('keeps `styler.bright` immutable across divergent chains and respects `enabled: false`', () => {
+			const root = createBaseStyler().surface
+			const bright = root.bold.bright
+			expect(bright.red('x')).toBe(`${ESC}1;91mx${RESET}`)
+			expect(bright.blue('x')).toBe(`${ESC}1;94mx${RESET}`)
+			expect(root.style).toEqual(EMPTY_STYLE)
+
+			const plain = createStyler({ enabled: false })
+			expect(plain.bright.red.bold('x')).toBe('x')
+			expect(plain.bright.red.bold.style).toEqual({
+				foreground: 'brightRed',
+				attributes: ['bold'],
+			})
 		})
 	})
 

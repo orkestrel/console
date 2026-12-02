@@ -95,7 +95,7 @@ export function decodeChunk(chunk: unknown, encoding?: unknown): string {
 			return chunk.toString(isBufferEncoding(encoding) ? encoding : 'utf8')
 		}
 		if (isUint8Array(chunk)) return new TextDecoder().decode(chunk)
-		// The String() coercion is inside the try too: a value with a hostile `toString` /
+		// The String() coercion is inside the try too: a value with an untrusted `toString` /
 		// `Symbol.toPrimitive` would otherwise throw here and escape into `process.*.write`, crashing
 		// the host — the exact failure this total decoder exists to prevent. Guard it.
 		return String(chunk)

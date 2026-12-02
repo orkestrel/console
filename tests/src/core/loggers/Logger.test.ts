@@ -43,13 +43,13 @@ describe('Logger', () => {
 			expect(record?.time).toBeLessThanOrEqual(after)
 		})
 
-		it('attaches structured data when supplied, omits the key otherwise', () => {
+		it('attaches structured context when supplied, omits the key otherwise', () => {
 			const { logger } = createTestLogger()
 			logger.info('with', { user: 'a', count: 2 })
 			logger.info('without')
-			const [withData, withoutData] = logger.entries()
-			expect(withData?.data).toEqual({ user: 'a', count: 2 })
-			expect(withoutData && 'data' in withoutData).toBe(false)
+			const [withContext, withoutContext] = logger.entries()
+			expect(withContext?.context).toEqual({ user: 'a', count: 2 })
+			expect(withoutContext && 'context' in withoutContext).toBe(false)
 		})
 	})
 
@@ -195,7 +195,7 @@ describe('Logger', () => {
 			expect(sink.calls).toEqual([['custom bytes', 'warn']])
 			expect(seen).toBe(logger.entries()[0])
 			expect(seen?.message).toBe('original')
-			expect(seen?.data).toEqual({ n: 1 })
+			expect(seen?.context).toEqual({ n: 1 })
 			expect(Object.isFrozen(seen)).toBe(true)
 			expect(context).toBe(true)
 		})
@@ -257,7 +257,7 @@ describe('Logger', () => {
 			expect(text).toMatch(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z WARN \[http\] low disk$/)
 		})
 
-		it('appends structured data as compact JSON, omits it when empty', () => {
+		it('appends structured context as compact JSON, omits it when empty', () => {
 			const { logger, sink } = createTestLogger()
 			logger.info('m', { a: 1 })
 			logger.info('n', {})
@@ -287,7 +287,7 @@ describe('Logger', () => {
 				level: 'debug',
 				sink,
 				styler: createStyler(),
-				theme: createTheme({ levels: { warn: createStyler().brightMagenta.bold.style } }),
+				theme: createTheme({ levels: { warn: createStyler().bright.magenta.bold.style } }),
 			})
 			logger.warn('themed')
 			const text = sink.calls[0]?.[0] ?? ''
@@ -323,35 +323,35 @@ describe('Logger', () => {
 		})
 	})
 
-	describe('the LogRecord.data freeze is a SHALLOW top-level copy (documented)', () => {
-		it('freezes the record AND a top-level frozen copy of data, but a nested object stays live and mutable', () => {
+	describe('the LogRecord.context freeze is a SHALLOW top-level copy (documented)', () => {
+		it('freezes the record AND a top-level frozen copy of context, but a nested object stays live and mutable', () => {
 			const { logger } = createTestLogger()
-			const data: Record<string, unknown> = { count: 1, nested: { value: 'a' } }
-			logger.info('m', data)
+			const context: Record<string, unknown> = { count: 1, nested: { value: 'a' } }
+			logger.info('m', context)
 			const [record] = logger.entries()
 			// The record envelope is frozen — top-level fields cannot be reassigned.
 			expect(Object.isFrozen(record)).toBe(true)
-			// The top-level `data` copy taken at log time is ALSO frozen — reassigning `count` fails.
-			expect(record?.data && Object.isFrozen(record.data)).toBe(true)
+			// The top-level `context` copy taken at log time is ALSO frozen — reassigning `count` fails.
+			expect(record?.context && Object.isFrozen(record.context)).toBe(true)
 			// …but the copy is SHALLOW: nested values remain BY REFERENCE, so mutating the caller's
 			// object after logging is still observable through the retained record's nested value.
-			const frozenData = requireValue(record?.data)
-			if (!isRecord(frozenData.nested)) throw new Error('Expected nested object in data')
-			Reflect.set(frozenData.nested, 'value', 'mutated')
+			const frozenContext = requireValue(record?.context)
+			if (!isRecord(frozenContext.nested)) throw new Error('Expected nested object in context')
+			Reflect.set(frozenContext.nested, 'value', 'mutated')
 			const [after] = logger.entries()
-			expect(after?.data?.nested).toEqual({ value: 'mutated' })
+			expect(after?.context?.nested).toEqual({ value: 'mutated' })
 		})
 
 		it('preserves the retained record when mutating the top-level of the caller object AFTER logging', () => {
 			const { logger } = createTestLogger()
-			const data: Record<string, unknown> = { a: 1 }
-			logger.info('m', data)
-			data.a = 999 // mutate the caller's object after logging
-			data.b = 'new' // add a key after logging
+			const context: Record<string, unknown> = { a: 1 }
+			logger.info('m', context)
+			context.a = 999 // mutate the caller's object after logging
+			context.b = 'new' // add a key after logging
 			const [record] = logger.entries()
 			// The top-level copy was taken at log time — unaffected by later mutation of the original.
-			expect(record?.data).toEqual({ a: 1 })
-			expect(record?.data).not.toBe(data) // frozen copy, not the caller's reference
+			expect(record?.context).toEqual({ a: 1 })
+			expect(record?.context).not.toBe(context) // frozen copy, not the caller's reference
 		})
 	})
 

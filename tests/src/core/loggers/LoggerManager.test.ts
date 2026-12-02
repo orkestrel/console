@@ -59,7 +59,7 @@ describe('LoggerManager', () => {
 				level: 'debug',
 				sink,
 				styler: createStyler(),
-				theme: createTheme({ levels: { warn: createStyler().brightMagenta.style } }),
+				theme: createTheme({ levels: { warn: createStyler().bright.magenta.style } }),
 				format: () => 'manager format',
 			})
 			manager.register('formatted').warn('x')
@@ -109,7 +109,7 @@ describe('LoggerManager', () => {
 			manager.info('shared', { n: 1 })
 			expect(a.entries().map((record) => record.message)).toEqual(['shared'])
 			expect(b.entries().map((record) => record.message)).toEqual(['shared'])
-			expect(a.entries()[0]?.data).toEqual({ n: 1 })
+			expect(a.entries()[0]?.context).toEqual({ n: 1 })
 		})
 
 		it('gates by each logger level during a fan-out', () => {

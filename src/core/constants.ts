@@ -1,8 +1,9 @@
 import type {
 	Alignment,
 	Attribute,
-	BorderChars,
+	BorderFrame,
 	BorderStyle,
+	BrightStylerInterface,
 	CaptureLevel,
 	Color,
 	LogLevel,
@@ -86,9 +87,40 @@ export const ATTRIBUTE_CODES: Readonly<Record<Attribute, number>> = Object.freez
 export const EMPTY_STYLE: Style = Object.freeze({ attributes: Object.freeze([]) })
 
 /**
- * Lists every named {@link Color} except `default`, frozen — the colors the styler exposes as
- * chainable accessors. The source of truth for the color axis; the styler drives its
- * accessors from this array so the literals live in one place.
+ * Lists the eight base terminal color names, frozen — the top-level color getters on
+ * {@link StylerInterface} and the key set on {@link BrightStylerInterface}.
+ */
+export const BASE_COLORS: ReadonlyArray<keyof BrightStylerInterface> = Object.freeze([
+	'black',
+	'red',
+	'green',
+	'yellow',
+	'blue',
+	'magenta',
+	'cyan',
+	'white',
+])
+
+/**
+ * Maps each base color key on {@link BrightStylerInterface} to its bright {@link Color} name,
+ * frozen — the lookup table behind {@link StylerInterface.bright}.
+ */
+export const BRIGHT_COLORS: Readonly<
+	Record<keyof BrightStylerInterface, Exclude<Color, 'default'>>
+> = Object.freeze({
+	black: 'brightBlack',
+	red: 'brightRed',
+	green: 'brightGreen',
+	yellow: 'brightYellow',
+	blue: 'brightBlue',
+	magenta: 'brightMagenta',
+	cyan: 'brightCyan',
+	white: 'brightWhite',
+})
+
+/**
+ * Lists every named {@link Color} except `default`, frozen — the source of truth for the full
+ * 16-color axis across both renderers and stylers.
  */
 export const COLORS: ReadonlyArray<Exclude<Color, 'default'>> = Object.freeze([
 	'black',
@@ -153,8 +185,8 @@ export const RESET = `${CSI}${RESET_CODE}m`
  * is the canonical definition, not a shared scanner. The alternation is ordered so the
  * CSI / string-family arms (which can start with a byte a later single-byte arm would
  * also match) win first; every arm uses disjoint, non-nested character classes, so the
- * match is linear in input length — no catastrophic backtracking (ReDoS-safe) even on an
- * adversarial run of digits inside an unterminated CSI. Built from `String.fromCharCode`
+ * match is linear in input length — no catastrophic backtracking (ReDoS-safe) even on a
+ * malformed run of digits inside an unterminated CSI. Built from `String.fromCharCode`
  * so no control-character literal appears in a regex source (the codebase idiom).
  */
 export const ANSI_PATTERN = new RegExp(
@@ -248,7 +280,7 @@ export const LOG_LEVELS: readonly LogLevel[] = Object.freeze(['debug', 'info', '
 // external spec, so the literals are the source of truth.
 
 /**
- * Holds the complete {@link BorderChars} junction set for each {@link BorderStyle} — the standard
+ * Holds the complete {@link BorderFrame} junction set for each {@link BorderStyle} — the standard
  * Unicode box-drawing glyphs at each line weight, deeply frozen.
  *
  * @remarks
@@ -256,61 +288,36 @@ export const LOG_LEVELS: readonly LogLevel[] = Object.freeze(['debug', 'info', '
  * {@link import('./helpers.js').renderTable}) look the style up here, so no glyph literal lives in
  * a renderer.
  *
- * @remarks
  * `round` shares `single`'s edges and tees — only its corners differ (the rounded `╭╮╰╯`).
  */
-export const BORDER_CHARS: Readonly<Record<BorderStyle, BorderChars>> = Object.freeze({
+export const BORDER_FRAMES: Readonly<Record<BorderStyle, BorderFrame>> = Object.freeze({
 	single: Object.freeze({
 		horizontal: '─',
 		vertical: '│',
-		topLeft: '┌',
-		topRight: '┐',
-		bottomLeft: '└',
-		bottomRight: '┘',
-		cross: '┼',
-		teeDown: '┬',
-		teeUp: '┴',
-		teeRight: '├',
-		teeLeft: '┤',
+		top: Object.freeze({ left: '┌', right: '┐', tee: '┬' }),
+		bottom: Object.freeze({ left: '└', right: '┘', tee: '┴' }),
+		middle: Object.freeze({ left: '├', right: '┤', cross: '┼' }),
 	}),
 	double: Object.freeze({
 		horizontal: '═',
 		vertical: '║',
-		topLeft: '╔',
-		topRight: '╗',
-		bottomLeft: '╚',
-		bottomRight: '╝',
-		cross: '╬',
-		teeDown: '╦',
-		teeUp: '╩',
-		teeRight: '╠',
-		teeLeft: '╣',
+		top: Object.freeze({ left: '╔', right: '╗', tee: '╦' }),
+		bottom: Object.freeze({ left: '╚', right: '╝', tee: '╩' }),
+		middle: Object.freeze({ left: '╠', right: '╣', cross: '╬' }),
 	}),
 	round: Object.freeze({
 		horizontal: '─',
 		vertical: '│',
-		topLeft: '╭',
-		topRight: '╮',
-		bottomLeft: '╰',
-		bottomRight: '╯',
-		cross: '┼',
-		teeDown: '┬',
-		teeUp: '┴',
-		teeRight: '├',
-		teeLeft: '┤',
+		top: Object.freeze({ left: '╭', right: '╮', tee: '┬' }),
+		bottom: Object.freeze({ left: '╰', right: '╯', tee: '┴' }),
+		middle: Object.freeze({ left: '├', right: '┤', cross: '┼' }),
 	}),
 	heavy: Object.freeze({
 		horizontal: '━',
 		vertical: '┃',
-		topLeft: '┏',
-		topRight: '┓',
-		bottomLeft: '┗',
-		bottomRight: '┛',
-		cross: '╋',
-		teeDown: '┳',
-		teeUp: '┻',
-		teeRight: '┣',
-		teeLeft: '┫',
+		top: Object.freeze({ left: '┏', right: '┓', tee: '┳' }),
+		bottom: Object.freeze({ left: '┗', right: '┛', tee: '┻' }),
+		middle: Object.freeze({ left: '┣', right: '┫', cross: '╋' }),
 	}),
 })
 
@@ -502,8 +509,8 @@ export const BAR_EMPTY = '░'
 export const DEFAULT_BAR_WIDTH = 30
 
 // The default theme — the semantic style vocabulary every entity speaks unless a consumer
-// supplies its own. Assembled from the constants above (LEVEL_COLORS / STATUS_ICONS /
-// STATUS_COLORS), never restating them: a level's color, a status's icon + color each keep
+// supplies its own. Assembled from the preceding constants (`LEVEL_COLORS` / `STATUS_ICONS` /
+// `STATUS_COLORS`), never restating them: a level's color, a status's icon + color each keep
 // one source, and the theme is the shape that binds them to a role. UPPER_SNAKE, deeply
 // `Object.freeze`d data.
 
@@ -521,7 +528,7 @@ export const DEFAULT_BAR_WIDTH = 30
  *   {@link STATUS_COLORS} color.
  * - `accent` — `cyan`: the spinner glyph, the progress fill, a step prefix.
  * - `chrome` — `dim`: separators, box / table / tree frames, and a log line's timestamp /
- *   name / data surround. A color-free attribute, so chrome recedes on any background.
+ *   name / context surround. A color-free attribute, so chrome recedes on any background.
  */
 export const DEFAULT_THEME: Theme = Object.freeze({
 	levels: Object.freeze({

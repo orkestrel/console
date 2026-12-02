@@ -276,7 +276,7 @@ await new GuideCommand({
 
 		it('speaks one theme across the logger, the reporter, the spinner, and the bar', () => {
 			const theme = createTheme({
-				statuses: { success: { icon: '+', style: createStyler().brightMagenta.style } },
+				statuses: { success: { icon: '+', style: createStyler().bright.magenta.style } },
 				accent: createStyler().magenta.style,
 			})
 			const logs = createRecordingSink()

@@ -31,7 +31,7 @@ import { renderBar } from './helpers.js'
  * - **Outcome lines.** {@link succeed} renders a full bar (`current = total`) + message, terminated by
  *   a newline, emits a final `update` then `succeed`, and marks `succeeded`. {@link fail} renders the
  *   bar at its current fill + message + newline and routes to the sink's error stream (no `succeed` —
- *   the work did not finish). Both are terminal: a later {@link update} is ignored once `active` is false.
+ *   the work did not finish). Both are terminal: a later {@link update} is ignored after `active` is false.
  * - **Bounded.** `current` is always clamped to `[0, total]`; {@link succeeded} reports whether
  *   {@link succeed} has run; {@link active} is `true` until a {@link succeed} / {@link fail}.
  * - **Lifecycle.** {@link destroy} destroys the emitter (there is no timer to clear).

@@ -41,7 +41,7 @@ import { isBufferEncoding } from './validators.js'
  *   restore.
  * - **The wrapper never throws and passes backpressure through.** A throw inside
  *   `process.stdout.write` would crash the host, so the wrapper decodes each chunk totally (a byte
- *   chunk through the per-level streaming decoder below, everything else through the total
+ *   chunk through the following per-level streaming decoder, everything else through the total
  *   {@link decodeChunk}), and returns the snapshot-original's `boolean` when mirroring (so a caller's
  *   `write` backpressure handling still works) or `true` when capture-only (the buffer never fills).
  * - **Streaming UTF-8 decode (no split-codepoint corruption).** `start()` gives each configured
@@ -124,7 +124,7 @@ export class ProcessCapture implements ProcessCaptureInterface {
 			// The mirror target is the snapshot original bound to its stream, computed once here — so a
 			// mirrored write reaches the real method with its proper receiver, through the snapshot and
 			// never the live (patched) `write` (no capture loop). The restore reference stays the pristine
-			// unbound `original` above; only the mirror uses the bound form.
+			// unbound `original` earlier; only the mirror uses the bound form.
 			const mirror = original.bind(stream)
 			// The replacement matches the Node `write` overload shape exactly — `(chunk, encoding?, cb?)`
 			// where the 2nd arg is either a `BufferEncoding` or the completion callback — so it assigns to
@@ -166,7 +166,7 @@ export class ProcessCapture implements ProcessCaptureInterface {
 		this.#emitter.destroy()
 	}
 
-	// The global WriteStream for a StreamLevel — `process[level]` indexes it directly, since a
+	// The global WriteStream for a StreamLevel — `process[level]` indexes it directly, because a
 	// StreamLevel is the `process` property key (`'stdout'` / `'stderr'`); no `as`, no lookup map.
 	#stream(level: StreamLevel): NodeJS.WriteStream {
 		return process[level]

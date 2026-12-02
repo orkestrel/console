@@ -121,6 +121,21 @@ export interface StylerOptions {
 }
 
 /**
+ * Declares the eight bright-variant color getters grouped under {@link StylerInterface.bright} so
+ * chains compose as `styler.bright.red('hi')`.
+ */
+export interface BrightStylerInterface {
+	readonly black: StylerInterface
+	readonly red: StylerInterface
+	readonly green: StylerInterface
+	readonly yellow: StylerInterface
+	readonly blue: StylerInterface
+	readonly magenta: StylerInterface
+	readonly cyan: StylerInterface
+	readonly white: StylerInterface
+}
+
+/**
  * Declares the fluent, composable styling surface — the consumer-facing API. It is both a
  * function (call it with text to render the accumulated style) and a record of
  * chainable accessors: every {@link Color} and {@link Attribute} is a getter returning a
@@ -130,6 +145,8 @@ export interface StylerOptions {
  * @remarks
  * - Each accessor returns a fresh `StylerInterface` (immutable, copy-on-write) — a base
  *   styler is reusable and the chains never interfere.
+ * - `bright` exposes the eight bright-variant color getters on {@link BrightStylerInterface}
+ *   (`styler.bright.red('hi')`).
  * - Calling the styler builds the {@link Style} under the hood and renders it through the
  *   injected renderer. When `enabled` is `false`, it returns the text verbatim.
  * - `render` is the data door beside the accessor chain: it renders a {@link Style} value
@@ -176,14 +193,7 @@ export interface StylerInterface {
 	readonly magenta: StylerInterface
 	readonly cyan: StylerInterface
 	readonly white: StylerInterface
-	readonly brightBlack: StylerInterface
-	readonly brightRed: StylerInterface
-	readonly brightGreen: StylerInterface
-	readonly brightYellow: StylerInterface
-	readonly brightBlue: StylerInterface
-	readonly brightMagenta: StylerInterface
-	readonly brightCyan: StylerInterface
-	readonly brightWhite: StylerInterface
+	readonly bright: BrightStylerInterface
 	readonly bold: StylerInterface
 	readonly dim: StylerInterface
 	readonly italic: StylerInterface
@@ -223,7 +233,7 @@ export interface ThemeStatus {
  * - `accent` — the one highlight role: a spinner glyph, a progress bar's filled run, a
  *   step prefix.
  * - `chrome` — the frame role: separators, box / table / tree connectors, and a log line's
- *   timestamp / name / data surround.
+ *   timestamp / name / context surround.
  * - A theme is the vocabulary the whole application shares; a per-entity option (a
  *   `ProgressOptions.fill`, a `BoxOptions.border`) is the presentation of that one instance.
  * - A theme returned by {@link createTheme} is frozen with every {@link Style} leaf deeply
@@ -285,7 +295,7 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
  *   the record stays serializable (no `Date` to clone) and orderable.
  * - `name` — the originating logger's `name`, when it has one (a manager-registered logger
  *   is keyed by name; an anonymous logger omits it).
- * - `data` — optional structured context (a flat `Record<string, unknown>`), absent when
+ * - `context` — optional structured context (a flat `Record<string, unknown>`), absent when
  *   no context was supplied. The top-level object is a frozen copy taken at log time (a
  *   later mutation of the caller's original object never reaches the retained record);
  *   nested values remain by reference (only the top level is copied + frozen).
@@ -296,7 +306,7 @@ export interface LogRecord {
 	readonly message: string
 	readonly time: number
 	readonly name?: string
-	readonly data?: Readonly<Record<string, unknown>>
+	readonly context?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -439,7 +449,7 @@ export interface LoggerOptions {
  * - **Bounded retention.** `entries()` returns the recent records, capped at `limit` (oldest
  *   dropped first) — never an unbounded buffer. `clear()` empties it.
  * - **Styled write.** Unless `silent`, the record is formatted (timestamp + level label +
- *   `name` + message + trailing `data`) and colored through the injected `styler`, then
+ *   `name` + message + trailing `context`) and colored through the injected `styler`, then
  *   written to `sink`. Styling is orthogonal to level (the level only chooses a color).
  * - **Lifecycle.** `destroy()` clears retention and destroys the emitter (its listeners go).
  */
@@ -448,13 +458,13 @@ export interface LoggerInterface {
 	readonly level: LogLevel
 	readonly name?: string
 	/** Logs at `debug` — dropped unless the logger's `level` is `debug`. */
-	debug(message: string, data?: Record<string, unknown>): void
+	debug(message: string, context?: Record<string, unknown>): void
 	/** Logs at `info`. */
-	info(message: string, data?: Record<string, unknown>): void
+	info(message: string, context?: Record<string, unknown>): void
 	/** Logs at `warn`. */
-	warn(message: string, data?: Record<string, unknown>): void
+	warn(message: string, context?: Record<string, unknown>): void
 	/** Logs at `error`. */
-	error(message: string, data?: Record<string, unknown>): void
+	error(message: string, context?: Record<string, unknown>): void
 	/** Returns the bounded tail of recent {@link LogRecord}s, oldest first (capped at `limit`). */
 	entries(): readonly LogRecord[]
 	/** Drops every retained record (does not touch listeners). */
@@ -496,7 +506,7 @@ export interface LoggerManagerOptions {
  * - **Removal.** `remove()` clears all, `remove(name)` drops one, `remove(names)` drops
  *   a batch (`true` only when every name was present; an empty list succeeds vacuously).
  *   Every listed name is attempted whatever the result.
- * - **Fan-out.** `debug` / `info` / `warn` / `error(message, data?)` forward the call to every
+ * - **Fan-out.** `debug` / `info` / `warn` / `error(message, context?)` forward the call to every
  *   registered logger (each gates / emits / writes per its own `level` and `sink`).
  * - **Event-free.** No emitter, no events — each logger carries its own observability; the
  *   manager is a pure registry.
@@ -513,13 +523,13 @@ export interface LoggerManagerInterface {
 	/** Lists the registered loggers in insertion order. */
 	loggers(): readonly LoggerInterface[]
 	/** Fans out a `debug` log to every registered logger. */
-	debug(message: string, data?: Record<string, unknown>): void
+	debug(message: string, context?: Record<string, unknown>): void
 	/** Fans out an `info` log to every registered logger. */
-	info(message: string, data?: Record<string, unknown>): void
+	info(message: string, context?: Record<string, unknown>): void
 	/** Fans out a `warn` log to every registered logger. */
-	warn(message: string, data?: Record<string, unknown>): void
+	warn(message: string, context?: Record<string, unknown>): void
 	/** Fans out an `error` log to every registered logger. */
-	error(message: string, data?: Record<string, unknown>): void
+	error(message: string, context?: Record<string, unknown>): void
 	/**
 	 * Removes every registered logger with `remove()`, one with `remove(name)`, or a batch
 	 * with `remove(names)`.
@@ -531,7 +541,7 @@ export interface LoggerManagerInterface {
 
 // Narrative reporting — the pure layout renderers + a lean `Reporter` front-end. This is
 // human / build-run narration (sections, steps, timings, tables, trees, boxes), distinct
-// from structured logging (above) but sharing the same substrate: the one `Styler` (colors +
+// from structured logging (preceding) but sharing the same substrate: the one `Styler` (colors +
 // the ANSI-aware `width`) and the one `Sink`. The renderers are pure `options → string`,
 // universal, and width-aware (they align on the visible width so ANSI-styled content keeps
 // its columns); the `Reporter` formats through them and writes to the sink. Event-free
@@ -549,16 +559,36 @@ export type Alignment = 'left' | 'center' | 'right'
 /**
  * Names a box-drawing border style — `single` / `double` / `round` / `heavy`, the standard
  * Unicode line weights the renderers frame with, each selecting a full junction set in
- * {@link BORDER_CHARS}.
+ * {@link BORDER_FRAMES}.
  *
  * @remarks
  * A named, fixed set (an external-spec value family) rather than a toggle, so it stays a union.
  *
  * `single` (`┌─┐`), `double` (`╔═╗`), `round` (`╭─╮` — single edges, rounded corners), and
- * `heavy` (`┏━┓`). The renderer looks the style up in {@link BORDER_CHARS}; styling the
+ * `heavy` (`┏━┓`). The renderer looks the style up in {@link BORDER_FRAMES}; styling the
  * border (a color) is a separate, orthogonal concern handled by the optional `styler`.
  */
 export type BorderStyle = 'single' | 'double' | 'round' | 'heavy'
+
+/**
+ * Represents the left, right, and tee box-drawing glyphs along a horizontal {@link BorderFrame}
+ * edge.
+ */
+export interface BorderEdge {
+	readonly left: string
+	readonly right: string
+	readonly tee: string
+}
+
+/**
+ * Represents the left, right, and four-way cross box-drawing glyphs along a middle table rule
+ * in a {@link BorderFrame}.
+ */
+export interface BorderMiddle {
+	readonly left: string
+	readonly right: string
+	readonly cross: string
+}
 
 /**
  * Represents one complete box-drawing junction set for a {@link BorderStyle} — the edges, the
@@ -566,29 +596,20 @@ export type BorderStyle = 'single' | 'double' | 'round' | 'heavy'
  * rule a table.
  *
  * @remarks
- * Plain data (the value lives in {@link BORDER_CHARS}); the renderers read these so no glyph
+ * Plain data (the value lives in {@link BORDER_FRAMES}); the renderers read these so no glyph
  * literal is hard-coded in a renderer.
  *
- * @remarks
  * - `horizontal` / `vertical` — the edge run characters.
- * - `topLeft` / `topRight` / `bottomLeft` / `bottomRight` — the four corners.
- * - `cross` — the four-way `┼` junction (a table's interior grid crossing).
- * - `teeDown` / `teeUp` / `teeRight` / `teeLeft` — the `┬` / `┴` / `├` / `┤` three-way
- *   junctions where a separator meets an edge (a table's column separators at the top, the
- *   header rule, and the bottom).
+ * - `top` — the top {@link BorderEdge} (`left`, `right`, and downward `tee`).
+ * - `bottom` — the bottom {@link BorderEdge} (`left`, `right`, and upward `tee`).
+ * - `middle` — the interior {@link BorderMiddle} (`left`, `right`, and four-way `cross`).
  */
-export interface BorderChars {
+export interface BorderFrame {
 	readonly horizontal: string
 	readonly vertical: string
-	readonly topLeft: string
-	readonly topRight: string
-	readonly bottomLeft: string
-	readonly bottomRight: string
-	readonly cross: string
-	readonly teeDown: string
-	readonly teeUp: string
-	readonly teeRight: string
-	readonly teeLeft: string
+	readonly top: BorderEdge
+	readonly bottom: BorderEdge
+	readonly middle: BorderMiddle
 }
 
 /**
@@ -601,7 +622,7 @@ export interface BorderChars {
  * - `fill` — the single character the rule is drawn with; defaults to {@link SEPARATOR_FILL}
  *   (`─`). The visible width of the rule is `width` regardless of the fill's escape codes.
  * - `styler` — colors the rule (and the embedded title) when supplied; the layout is
- *   identical with or without it, since width is measured on the visible content.
+ *   identical with or without it, because width is measured on the visible content.
  * - `style` — an optional by-value style rendered through `styler` for the rule and title.
  */
 export interface SeparatorOptions {
@@ -813,9 +834,9 @@ export interface ReporterInterface {
 // the configured global `console.*` methods, replaces them with wrappers that buffer each call
 // (total + by level) as a frozen `CapturedMessage`, emit it on `capture`, optionally mirror it
 // to the snapshot-original console, and optionally forward it to a `Sink`. Universal —
-// `console.*` exists in browser + Node. It catches third-party `console.*`, never our own output:
+// `console.*` exists in browser + Node. It catches third-party `console.*`, never logger or reporter output:
 // the default console sink (and so the Logger / Reporter) snapshots the real `console` at
-// creation, so a Capture installed afterward never feeds our writes back into itself (the
+// creation, so a Capture installed afterward never feeds sink writes back into itself (the
 // no-capture-loop principle). Process-global + non-reentrant — patching the one global `console`,
 // so a single capture may be active at a time; two at once interleave / clobber each other's
 // restore. Observable — a buffered, mirroring, forwarding interceptor with a lifecycle.
@@ -928,8 +949,8 @@ export interface CaptureOptions {
  * @remarks
  * - **Snapshot-at-start.** `start()` snapshots the current `console[level]` for each configured
  *   {@link CaptureLevel}, then installs the wrappers. The mirror writes through that snapshot, so
- *   our own console sink output (the Logger / Reporter, which snapshot the real `console` at
- *   creation) is never recaptured — `Capture` catches third-party `console.*`, not our writes
+ *   the logger and reporter console sink output (which snapshots the real `console` at
+ *   creation) is never recaptured — `Capture` catches third-party `console.*`, not sink writes
  *   (the no-capture-loop principle). Create your loggers before installing a capture.
  * - **Idempotent + non-reentrant.** `start()` while already `active` is a no-op (it never
  *   double-patches), and `stop()` while inactive is a no-op. It is process-global — it patches the
@@ -1000,7 +1021,7 @@ export interface CaptureResult<T> {
  *   glyph; defaults to {@link BAR_EMPTY} (`░`). Sized in visible columns ({@link
  *   import('./helpers.js').width}), so a multi-cell glyph still yields a `width`-wide track.
  * - `styler` — colors the filled run when supplied (the empty run + the trailing label stay plain);
- *   the layout is identical with or without color, since the track is measured on visible width.
+ *   the layout is identical with or without color, because the track is measured on visible width.
  * - `style` — an optional by-value style rendered through `styler` for the filled run.
  */
 export interface BarOptions {

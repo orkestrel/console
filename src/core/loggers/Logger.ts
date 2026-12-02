@@ -88,20 +88,20 @@ export class Logger implements LoggerInterface {
 		return this.#level
 	}
 
-	debug(message: string, data?: Record<string, unknown>): void {
-		this.#log('debug', message, data)
+	debug(message: string, context?: Record<string, unknown>): void {
+		this.#log('debug', message, context)
 	}
 
-	info(message: string, data?: Record<string, unknown>): void {
-		this.#log('info', message, data)
+	info(message: string, context?: Record<string, unknown>): void {
+		this.#log('info', message, context)
 	}
 
-	warn(message: string, data?: Record<string, unknown>): void {
-		this.#log('warn', message, data)
+	warn(message: string, context?: Record<string, unknown>): void {
+		this.#log('warn', message, context)
 	}
 
-	error(message: string, data?: Record<string, unknown>): void {
-		this.#log('error', message, data)
+	error(message: string, context?: Record<string, unknown>): void {
+		this.#log('error', message, context)
 	}
 
 	entries(): readonly LogRecord[] {
@@ -120,9 +120,9 @@ export class Logger implements LoggerInterface {
 	// The single log path behind every level method: gate by severity, then for an accepted
 	// record build it frozen, retain it (bounded), emit `entry` always, and write the styled
 	// line unless silent. A dropped (below-threshold) record does nothing observable.
-	#log(level: LogLevel, message: string, data: Record<string, unknown> | undefined): void {
+	#log(level: LogLevel, message: string, context: Record<string, unknown> | undefined): void {
 		if (!meetsLevel(this.#level, level)) return
-		const record = this.#record(level, message, data)
+		const record = this.#record(level, message, context)
 		this.#retain(record)
 		// The transport seam — fires even when silent (silence suppresses only the write).
 		this.#emitter.emit('entry', record)
@@ -132,16 +132,20 @@ export class Logger implements LoggerInterface {
 		this.#sink.write(this.#format(record, this.#styler, this.#theme), level)
 	}
 
-	// Build the immutable, serializable record — `name` / `data` omitted when absent so the
+	// Build the immutable, serializable record — `name` / `context` omitted when absent so the
 	// frozen value carries only what was supplied. Frozen so a consumer (or transport) can
 	// never mutate it after the fact.
-	#record(level: LogLevel, message: string, data: Record<string, unknown> | undefined): LogRecord {
+	#record(
+		level: LogLevel,
+		message: string,
+		context: Record<string, unknown> | undefined,
+	): LogRecord {
 		return Object.freeze({
 			level,
 			message,
 			time: Date.now(),
 			...(this.name === undefined ? {} : { name: this.name }),
-			...(data === undefined ? {} : { data: Object.freeze({ ...data }) }),
+			...(context === undefined ? {} : { context: Object.freeze({ ...context }) }),
 		})
 	}
 
