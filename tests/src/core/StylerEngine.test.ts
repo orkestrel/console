@@ -9,8 +9,8 @@ import {
 	FOREGROUND_CODES,
 	strip,
 } from '@src/core'
-// `Styler` is internal: `createStyler` returns its `.surface`, so the class is not barrelled.
-import { Styler } from '../../../src/core/Styler.js'
+// `StylerEngine` is internal: `createStyler` returns its `.surface`, so the class is not barrelled.
+import { StylerEngine } from '../../../src/core/StylerEngine.js'
 import { describe, expect, it } from 'vitest'
 import { createTokenRenderer, createRecordingRenderer, createBaseStyler } from '../../setup.js'
 
@@ -173,14 +173,14 @@ describe('Styler', () => {
 
 	describe('enabled switch', () => {
 		it('returns text verbatim for any chain when disabled', () => {
-			const styler = new Styler(new ANSIRenderer(), false, EMPTY_STYLE).surface
+			const styler = new StylerEngine(new ANSIRenderer(), false, EMPTY_STYLE).surface
 			expect(styler.red.bold('x')).toBe('x')
 			expect(styler.green('hello')).toBe('hello')
 			expect(styler.enabled).toBe(false)
 		})
 
 		it('still tracks the style DATA when disabled (only output is suppressed)', () => {
-			const styler = new Styler(new ANSIRenderer(), false, EMPTY_STYLE).surface
+			const styler = new StylerEngine(new ANSIRenderer(), false, EMPTY_STYLE).surface
 			expect(styler.red.bold.style).toEqual({ foreground: 'red', attributes: ['bold'] })
 		})
 
@@ -192,7 +192,7 @@ describe('Styler', () => {
 	describe('the renderer seam', () => {
 		it('renders the accumulated DATA through the injected renderer, not baked codes', () => {
 			const renderer = createRecordingRenderer()
-			const styler = new Styler(renderer, true, EMPTY_STYLE).surface
+			const styler = new StylerEngine(renderer, true, EMPTY_STYLE).surface
 			const out = styler.red.bold('x')
 			// The recording renderer returns text unchanged but captured the exact style it got.
 			expect(out).toBe('x')
@@ -202,7 +202,7 @@ describe('Styler', () => {
 		it('retargets output fully via a custom renderer (the %c-style seam)', () => {
 			// Stand-in for the future browser renderer: a different target from the SAME DATA.
 			const renderer = createTokenRenderer()
-			const styler = new Styler(renderer, true, EMPTY_STYLE).surface
+			const styler = new StylerEngine(renderer, true, EMPTY_STYLE).surface
 			expect(styler.red.bold('x')).toBe('[bold+red]x')
 			expect(styler('plain')).toBe('plain')
 		})
@@ -253,14 +253,14 @@ describe('Styler', () => {
 		})
 
 		it('returns text verbatim when disabled whatever style is handed in', () => {
-			const styler = new Styler(new ANSIRenderer(), false, EMPTY_STYLE).surface
+			const styler = new StylerEngine(new ANSIRenderer(), false, EMPTY_STYLE).surface
 			expect(styler.render({ foreground: 'red', attributes: ['bold'] }, 'x')).toBe('x')
 			expect(styler.bold.render(DEFAULT_THEME.accent, 'x')).toBe('x')
 		})
 
 		it('hands the MERGED style, frozen, to the injected renderer', () => {
 			const renderer = createRecordingRenderer()
-			const styler = new Styler(renderer, true, EMPTY_STYLE).surface
+			const styler = new StylerEngine(renderer, true, EMPTY_STYLE).surface
 			expect(styler.bold.render({ foreground: 'red', attributes: ['underline'] }, 'x')).toBe('x')
 			expect(renderer.calls).toEqual([{ foreground: 'red', attributes: ['bold', 'underline'] }])
 			const merged = renderer.calls[0]

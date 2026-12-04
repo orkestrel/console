@@ -12,7 +12,7 @@ import { ANSIRenderer } from './renderers/ANSIRenderer.js'
 import { Capture } from './Capture.js'
 import { DEFAULT_THEME, EMPTY_STYLE, LOG_LEVELS, STATUS_LEVELS } from './constants.js'
 import { freezeStyle, selectWriter } from './helpers.js'
-import { Styler } from './Styler.js'
+import { StylerEngine } from './StylerEngine.js'
 
 /**
  * Creates the fluent, composable {@link StylerInterface} — ANSI by default, retargeted by a
@@ -49,7 +49,7 @@ import { Styler } from './Styler.js'
 export function createStyler(options?: StylerOptions): StylerInterface {
 	const renderer = options?.renderer ?? new ANSIRenderer()
 	const enabled = options?.enabled ?? true
-	return new Styler(renderer, enabled, EMPTY_STYLE).surface
+	return new StylerEngine(renderer, enabled, EMPTY_STYLE).surface
 }
 
 /**

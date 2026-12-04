@@ -31,7 +31,7 @@ const MODULES = Object.freeze({
  * intentional rather than forgotten — and the assertion that follows it fails when a name
  * here stops being stranded, so the list cannot rot.
  */
-const INTERNAL: readonly string[] = Object.freeze(['class Styler'])
+const INTERNAL: readonly string[] = Object.freeze(['class StylerEngine'])
 
 /**
  * This package's own guide — the file the flagship-fence transcriptions are copied from,

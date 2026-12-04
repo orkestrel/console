@@ -22,7 +22,7 @@ import {
 	Reporter,
 	strip,
 } from '@src/core'
-import { Styler } from '../src/core/Styler.js'
+import { StylerEngine } from '../src/core/StylerEngine.js'
 
 /**
  * Records each `(text, level)` a real {@link import('@src/core').SinkInterface}'s `write`
@@ -150,9 +150,9 @@ export function createRecordingRenderer(): RendererInterface & {
 	}
 }
 
-/** Creates an enabled base `Styler` backed by the default `ANSIRenderer`. */
-export function createBaseStyler(): Styler {
-	return new Styler(new ANSIRenderer(), true, EMPTY_STYLE)
+/** Creates an enabled base `StylerEngine` backed by the default `ANSIRenderer`. */
+export function createBaseStyler(): StylerEngine {
+	return new StylerEngine(new ANSIRenderer(), true, EMPTY_STYLE)
 }
 
 /** Extracts each recorded sink write with its leading `\r` and trailing `\n` removed. */

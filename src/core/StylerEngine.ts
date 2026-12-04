@@ -20,13 +20,13 @@ import { ConsoleError } from './errors.js'
  * and a base styler is freely reusable.
  *
  * @remarks
- * - **Callable surface.** A `Styler` is not itself callable; its {@link surface} getter
+ * - **Callable surface.** A `StylerEngine` is not itself callable; its {@link surface} getter
  *   returns the {@link StylerInterface} — a render function carrying the chainable
  *   accessors. The accessors are installed as lazy getters (`Object.defineProperties`),
  *   so a chain materializes only the stylers it actually walks — never the full tree —
  *   and the recursion terminates. The factory returns that surface; this class is the
  *   engine behind it.
- * - **Immutable.** `#foreground` and `#attribute` return a fresh `Styler` (the style is
+ * - **Immutable.** `#foreground` and `#attribute` return a fresh `StylerEngine` (the style is
  *   rebuilt, never mutated). A later color of the same channel wins (last write); a
  *   repeated attribute is idempotent (de-duplicated, order preserved).
  * - **Styling by value.** `render(style, text)` merges a {@link Style} over the accumulated
@@ -36,7 +36,7 @@ import { ConsoleError } from './errors.js'
  *   renderer call, no escape codes (for a non-TTY / `NO_COLOR` / piped output).
  * - **Event-free** — a pure styling primitive, like `Scheduler`.
  */
-export class Styler {
+export class StylerEngine {
 	readonly #renderer: RendererInterface
 	readonly #enabled: boolean
 	readonly #style: Style
@@ -188,8 +188,8 @@ export class Styler {
 
 	// A new styler with `color` as the foreground — last write wins (replaces any prior
 	// foreground); background and attributes carried forward unchanged.
-	#foreground(color: Color): Styler {
-		return new Styler(
+	#foreground(color: Color): StylerEngine {
+		return new StylerEngine(
 			this.#renderer,
 			this.#enabled,
 			Object.freeze({ ...this.#style, foreground: color }),
@@ -198,9 +198,9 @@ export class Styler {
 
 	// A new styler with `attribute` added to the set — de-duplicated and order-stable, so
 	// a repeated attribute is idempotent.
-	#attribute(attribute: Attribute): Styler {
+	#attribute(attribute: Attribute): StylerEngine {
 		if (this.#style.attributes.includes(attribute)) return this
-		return new Styler(
+		return new StylerEngine(
 			this.#renderer,
 			this.#enabled,
 			Object.freeze({
