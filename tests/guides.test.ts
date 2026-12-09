@@ -31,7 +31,7 @@ const MODULES = Object.freeze({
  * intentional rather than forgotten — and the assertion that follows it fails when a name
  * here stops being stranded, so the list cannot rot.
  */
-const INTERNAL: readonly string[] = Object.freeze(['class StylerEngine'])
+const INTERNAL: readonly string[] = Object.freeze([])
 
 /**
  * This package's own guide — the file the flagship-fence transcriptions are copied from,
@@ -147,6 +147,10 @@ await new GuideCommand({
 
 			it('keeps behavioral interfaces and implementing classes in parity', () => {
 				expect(report.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
+			})
+
+			it('keeps documented method groups aligned with declared behavioral types', () => {
+				expect(report.declarations.filter((finding) => finding.spec === entry.spec)).toEqual([])
 			})
 
 			// The equality gate: a `Summary` cell against its export's description paragraph, a

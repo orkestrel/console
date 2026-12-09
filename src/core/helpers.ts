@@ -123,7 +123,8 @@ export function width(text: string): number {
  * ```
  */
 export function freezeStyle(style: Style): Style {
-	return Object.freeze({ ...style, attributes: Object.freeze([...style.attributes]) })
+	const snapshot = { ...style }
+	return Object.freeze({ ...snapshot, attributes: Object.freeze([...snapshot.attributes]) })
 }
 
 /**

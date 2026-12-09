@@ -121,6 +121,53 @@ export interface StylerOptions {
 }
 
 /**
+ * Configures the `StylerEngine` class constructor — the `renderer` property selects the output
+ * target (defaulting to an `ANSIRenderer` instance), the `enabled` flag switches styling on or off
+ * (defaulting to the `true` flag), and the `style` property seeds the accumulated {@link Style}
+ * value (defaulting to the `EMPTY_STYLE` constant).
+ */
+export interface StylerEngineOptions extends StylerOptions {
+	/** Seeds the accumulated style data; defaults to the `EMPTY_STYLE` constant and is frozen on construction. */
+	readonly style?: Style
+}
+
+/**
+ * Declares the engine backing a fluent {@link StylerInterface} value — exposes the accumulated
+ * `style` data, the `enabled` switch, the callable `surface` getter, and by-value `render`
+ * formatting.
+ */
+export interface StylerEngineInterface {
+	/** Holds the accumulated style data — the empty style on a base styler. */
+	readonly style: Style
+	/** Reports whether styling is applied; when the `false` flag is set, the surface returns text unchanged. */
+	readonly enabled: boolean
+	/**
+	 * Constructs a fresh fluent {@link StylerInterface} value carrying lazy color and attribute
+	 * getters on each read (surface identity is not cached across reads).
+	 */
+	readonly surface: StylerInterface
+	/**
+	 * Renders the `text` string in the `style` value merged over the accumulated style — the
+	 * by-value door beside the accessor chain, and how a {@link Theme} role is applied.
+	 *
+	 * @param style - The style to overlay; its colors win over the accumulated ones and its
+	 *   attributes join them (de-duplicated, the accumulated ones first)
+	 * @param text - The text to wrap
+	 * @returns The rendered text — verbatim when the `enabled` switch is set to the `false` value,
+	 *   and when the merged style or the `text` string is empty
+	 *
+	 * @example
+	 * ```ts
+	 * import { DEFAULT_THEME, StylerEngine } from '@orkestrel/console'
+	 *
+	 * const engine = new StylerEngine()
+	 * engine.render(DEFAULT_THEME.levels.warn, 'WARN') // yellow
+	 * ```
+	 */
+	render(style: Style, text: string): string
+}
+
+/**
  * Declares the eight bright-variant color getters grouped under {@link StylerInterface.bright} so
  * chains compose as `styler.bright.red('hi')`.
  */
@@ -1287,4 +1334,25 @@ export interface ProgressInterface {
 	fail(message?: string): void
 	/** Tears down — destroys the emitter. */
 	destroy(): void
+}
+
+/**
+ * Declares an iterable integer sequence yielding each requested blank-line position without
+ * preallocating an array.
+ */
+export interface LineIteratorInterface extends IterableIterator<number, undefined> {
+	/**
+	 * Advances the cursor and returns the next line index, or the `{ done: true, value: undefined }`
+	 * step after the count is exhausted.
+	 *
+	 * @returns The next iterator step
+	 *
+	 * @example
+	 * ```ts
+	 * import { LineIterator } from '@orkestrel/console'
+	 *
+	 * new LineIterator(1).next() // { done: false, value: 0 }
+	 * ```
+	 */
+	next(): IteratorResult<number, undefined>
 }

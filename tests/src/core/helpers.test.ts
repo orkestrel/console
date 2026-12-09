@@ -27,7 +27,13 @@ import {
 	width,
 } from '@src/core'
 import { describe, expect, it } from 'vitest'
-import { ColorFixture, createFailure, createLogRecord, createStubWriter } from '../../setup.js'
+import {
+	AttributesFixture,
+	ColorFixture,
+	createFailure,
+	createLogRecord,
+	createStubWriter,
+} from '../../setup.js'
 
 // strip / width — the pure, universal ANSI-aware string helpers. strip removes every
 // escape sequence; width is the visible code-point length (strip then count). Both must
@@ -137,6 +143,15 @@ describe('freezeStyle', () => {
 		source.foreground = 'green'
 		expect(frozen.foreground).toBe('yellow')
 		expect(source.foreground).toBe('green')
+	})
+
+	it('reads style attributes once when attributes is a getter', () => {
+		const source = new AttributesFixture()
+		const frozen = freezeStyle(source)
+		expect(source.reads).toBe(1)
+		expect(frozen).toEqual({ foreground: 'red', attributes: ['bold'] })
+		expect(Object.isFrozen(frozen)).toBe(true)
+		expect(Object.isFrozen(frozen.attributes)).toBe(true)
 	})
 })
 

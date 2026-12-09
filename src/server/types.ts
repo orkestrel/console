@@ -30,6 +30,21 @@ import type { SinkInterface } from '@src/core'
  *   `Reporter` / `Progress` its render width.
  */
 export interface StreamTargetInterface {
+	/**
+	 * Writes one chunk to the stream, returning false when the target signals backpressure.
+	 *
+	 * @param text - The text chunk to write to the stream target
+	 * @returns True if the target accepted the chunk without backpressure, false when backpressure
+	 *   is signaled, or the `undefined` value for targets that omit backpressure reporting
+	 *
+	 * @example
+	 * ```ts
+	 * import type { StreamTargetInterface } from '@orkestrel/console/server'
+	 *
+	 * const target: StreamTargetInterface = { write: () => true }
+	 * target.write('hello') // true
+	 * ```
+	 */
 	write(text: string): boolean | void
 	readonly isTTY?: boolean
 	readonly columns?: number

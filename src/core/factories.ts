@@ -8,9 +8,8 @@ import type {
 	Theme,
 	ThemeOptions,
 } from './types.js'
-import { ANSIRenderer } from './renderers/ANSIRenderer.js'
 import { Capture } from './Capture.js'
-import { DEFAULT_THEME, EMPTY_STYLE, LOG_LEVELS, STATUS_LEVELS } from './constants.js'
+import { DEFAULT_THEME, LOG_LEVELS, STATUS_LEVELS } from './constants.js'
 import { freezeStyle, selectWriter } from './helpers.js'
 import { StylerEngine } from './StylerEngine.js'
 
@@ -47,9 +46,7 @@ import { StylerEngine } from './StylerEngine.js'
  * ```
  */
 export function createStyler(options?: StylerOptions): StylerInterface {
-	const renderer = options?.renderer ?? new ANSIRenderer()
-	const enabled = options?.enabled ?? true
-	return new StylerEngine(renderer, enabled, EMPTY_STYLE).surface
+	return new StylerEngine(options).surface
 }
 
 /**

@@ -3,6 +3,7 @@
 // helpers live in `setupServer.ts`, DOM-only helpers live in `setupBrowser.ts`.
 
 import type {
+	Attribute,
 	Color,
 	LogLevel,
 	LogRecord,
@@ -13,16 +14,7 @@ import type {
 	RendererInterface,
 } from '@src/core'
 import { createRecorder } from '@orkestrel/test'
-import {
-	ANSIRenderer,
-	createStyler,
-	EMPTY_STYLE,
-	Logger,
-	LoggerManager,
-	Reporter,
-	strip,
-} from '@src/core'
-import { StylerEngine } from '../src/core/StylerEngine.js'
+import { createStyler, Logger, LoggerManager, Reporter, strip, StylerEngine } from '@src/core'
 
 /**
  * Records each `(text, level)` a real {@link import('@src/core').SinkInterface}'s `write`
@@ -128,6 +120,82 @@ export class ColorFixture {
 	}
 }
 
+/** Holds counting, toggling style accessors for single-read door proofs. */
+export class TogglingStyleFixture {
+	readonly counts = { foreground: 0, background: 0, attributes: 0 }
+	readonly style: Record<string, unknown> = {}
+
+	constructor() {
+		Object.defineProperties(this.style, {
+			foreground: {
+				enumerable: true,
+				get: () => {
+					this.counts.foreground += 1
+					return this.counts.foreground === 1 ? 'red' : 'invalid-color'
+				},
+			},
+			background: {
+				enumerable: true,
+				get: () => {
+					this.counts.background += 1
+					return this.counts.background === 1 ? 'blue' : 'invalid-bg'
+				},
+			},
+			attributes: {
+				enumerable: true,
+				get: () => {
+					this.counts.attributes += 1
+					return this.counts.attributes === 1 ? ['bold'] : ['not-an-attribute']
+				},
+			},
+		})
+	}
+}
+
+/** Holds a counting, toggling attributes accessor for single-read `freezeStyle` proofs. */
+export class AttributesFixture implements Style {
+	readonly foreground: Color = 'red'
+	declare readonly attributes: readonly Attribute[]
+	#reads = 0
+
+	constructor() {
+		const first: readonly Attribute[] = ['bold']
+		const second: readonly Attribute[] = ['italic']
+		Object.defineProperty(this, 'attributes', {
+			enumerable: true,
+			get: () => {
+				this.#reads += 1
+				return this.#reads === 1 ? first : second
+			},
+		})
+	}
+
+	get reads(): number {
+		return this.#reads
+	}
+}
+
+/** Creates a record whose `foreground` getter throws the supplied error. */
+export function createThrowingStyle(error: unknown): Record<string, unknown> {
+	const value: Record<string, unknown> = {}
+	Object.defineProperty(value, 'foreground', {
+		enumerable: true,
+		get: createFailure(error),
+	})
+	return value
+}
+
+/** Creates an array whose first element getter throws the supplied error. */
+export function createThrowingAttributes(error: unknown): unknown[] {
+	const value: unknown[] = []
+	Object.defineProperty(value, 0, {
+		enumerable: true,
+		get: createFailure(error),
+	})
+	value.length = 1
+	return value
+}
+
 /** Holds a minimal retention record pairing a level and text. */
 export interface Note {
 	readonly level: 'warn' | 'error'
@@ -152,7 +220,7 @@ export function createRecordingRenderer(): RendererInterface & {
 
 /** Creates an enabled base `StylerEngine` backed by the default `ANSIRenderer`. */
 export function createBaseStyler(): StylerEngine {
-	return new StylerEngine(new ANSIRenderer(), true, EMPTY_STYLE)
+	return new StylerEngine()
 }
 
 /** Extracts each recorded sink write with its leading `\r` and trailing `\n` removed. */

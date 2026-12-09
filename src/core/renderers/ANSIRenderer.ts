@@ -27,6 +27,13 @@ export class ANSIRenderer implements RendererInterface {
 	/**
 	 * Wraps `text` in the SGR codes for `style`. Returns `text` unchanged when the style
 	 * is empty or `text` is `''`.
+	 *
+	 * @example
+	 * ```ts
+	 * import { ANSIRenderer } from '@orkestrel/console'
+	 *
+	 * new ANSIRenderer().render({ foreground: 'red', attributes: [] }, 'hi') // '\x1b[31mhi\x1b[0m'
+	 * ```
 	 */
 	render(style: Style, text: string): string {
 		if (text === '') return text
