@@ -1,6 +1,6 @@
 {
 	"name": "@orkestrel/console",
-	"version": "0.0.28",
+	"version": "0.0.29",
 	"description": "A typed console/terminal output toolkit for the @orkestrel line â€” logging, spinners, progress, and capture. Part of the @orkestrel line.",
 	"keywords": [
 		"ansi",
@@ -114,6 +114,6 @@
 		"vitest": "^5.1.2"
 	},
 	"engines": {
-		"node": ">=22.12.0"
+		"node": ">=22.18.0"
 	}
 }
